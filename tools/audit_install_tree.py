@@ -15,6 +15,7 @@ from pathlib import Path
 
 
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
+EXPECTED_PS5_SDK_SHA = "4122b714c7e7a9449d403812b9d640bf7a55af3f"
 
 
 class AuditError(RuntimeError):
@@ -59,7 +60,11 @@ def assert_not_contains(text: str, needle: str, label: str) -> None:
         fail(f"{label}: forbidden stale text present: {needle}")
 
 
-def audit_tree(tree: Path, expected_suite_sha: str | None = None) -> None:
+def audit_tree(
+    tree: Path,
+    repo_root: Path,
+    expected_suite_sha: str | None = None,
+) -> None:
     if not tree.is_dir():
         fail(f"installation tree does not exist: {tree}")
 
@@ -162,6 +167,33 @@ def audit_tree(tree: Path, expected_suite_sha: str | None = None) -> None:
         require_file(firewall, name)
 
     manifest = json.loads(read_text(manifest_path))
+    lock_path = require_file(repo_root, "COMPONENTS.lock")
+    lock = json.loads(read_text(lock_path))
+    components = lock.get("components")
+    if not isinstance(components, dict) or set(components) != {"firewall", "dns"}:
+        fail("COMPONENTS.lock: expected exactly firewall and dns components")
+
+    expected_keys = {
+        "schema",
+        "suite_source_sha",
+        "firewall_validated_release_sha",
+        "firewall_integration_source_sha",
+        "dns_validated_release_sha",
+        "dns_integration_source_sha",
+        "ps5_sdk_sha",
+        "bearssl_sha",
+        "integration",
+        "runtime_root",
+        "public_status",
+        "primary_log",
+        "singleton_lock",
+    }
+    if set(manifest) != expected_keys:
+        fail(
+            "build-manifest.json: key set mismatch: "
+            f"expected {sorted(expected_keys)}, got {sorted(manifest)}"
+        )
+
     expected_manifest = {
         "schema": 2,
         "integration": "single-elf-shared-scenet-dns-worker-suite-status-v2",
@@ -170,6 +202,15 @@ def audit_tree(tree: Path, expected_suite_sha: str | None = None) -> None:
         "primary_log": "/data/nanosuite/nanosuite.log",
         "singleton_lock": "/data/nanosuite/nanosuite.lock",
         "bearssl_sha": "7bea48e5e850ab4cafbe68d3765cdaba13a86d6f",
+        "ps5_sdk_sha": EXPECTED_PS5_SDK_SHA,
+        "firewall_validated_release_sha":
+            components["firewall"].get("validated_release_sha"),
+        "firewall_integration_source_sha":
+            components["firewall"].get("integration_source_sha"),
+        "dns_validated_release_sha":
+            components["dns"].get("validated_release_sha"),
+        "dns_integration_source_sha":
+            components["dns"].get("integration_source_sha"),
     }
     for key, expected in expected_manifest.items():
         if manifest.get(key) != expected:
@@ -190,6 +231,13 @@ def audit_tree(tree: Path, expected_suite_sha: str | None = None) -> None:
         value = manifest.get(key)
         if not isinstance(value, str) or not HEX40.fullmatch(value):
             fail(f"build-manifest.json: invalid 40-hex SHA for {key}: {value!r}")
+
+    suite_sha = manifest["suite_source_sha"]
+    if suite_sha.encode("ascii") not in payload_bytes:
+        fail(
+            "integrated ELF does not embed the manifest nanoSUITE source SHA "
+            f"{suite_sha}"
+        )
 
     if expected_suite_sha is not None:
         if not HEX40.fullmatch(expected_suite_sha):
@@ -288,8 +336,9 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        audit_tree(args.tree.resolve(), args.expected_suite_sha)
-        audit_docs(args.repo_root.resolve())
+        repo_root = args.repo_root.resolve()
+        audit_tree(args.tree.resolve(), repo_root, args.expected_suite_sha)
+        audit_docs(repo_root)
     except (AuditError, json.JSONDecodeError) as exc:
         print(f"nanoSUITE offline audit: FAILED: {exc}")
         return 1
