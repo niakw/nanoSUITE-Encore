@@ -45,11 +45,11 @@ jobs:
 
           runtime = Path(".transform-firewall/src/runtime_main.c").read_text()
           global_status = runtime.split(
-              "static int suite_publish_global_status(", 1
-          )[1].split("static uint64_t monotonic_ms(", 1)[0]
+              "static int suite_publish_global_status_values(", 1
+          )[1].split("static void suite_firewall_status_projection(", 1)[0]
           compromise_gate = (
-              "if(result==NF_PACKET_RUNTIME_COMPROMISED||\n"
-              "       record.dns_state==SUITE_STATUS_DNS_COMPROMISED)"
+              "if(firewall_compromised||"
+              "record.dns_state==SUITE_STATUS_DNS_COMPROMISED)"
           )
           if compromise_gate not in global_status:
               raise SystemExit("component compromise does not dominate global status")
@@ -188,6 +188,54 @@ jobs:
 
           if status_remove not in stall_block:
               raise SystemExit("stalled Firewall updater can leave stale global suite status")
+
+          route = runtime.split("static int run_route_runtime(", 1)[1].split(
+              "int main(void)", 1
+          )[0]
+          for required in (
+              "suite_dns_supervisor_init(&route_dns",
+              "suite_dns_supervisor_start(&route_dns)",
+              "suite_dns_supervisor_tick(&route_dns)",
+              "suite_dns_supervisor_stop(&route_dns)",
+              "suite_publish_global_status_values(",
+          ):
+              if required not in route:
+                  raise SystemExit(f"route fallback missing integrated contract: {required}")
+
+          route_start = route.index("suite_dns_supervisor_start(&route_dns)")
+          route_verified_gate = route.index(
+              "runtime.session.state==NF_STATE_VERIFIED", 0, route_start
+          )
+          if route_verified_gate >= route_start:
+              raise SystemExit("route DNS can start before Firewall VERIFIED")
+
+          route_stop = route.index(
+              "int route_dns_stop=suite_dns_supervisor_stop(&route_dns);"
+          )
+          route_restore = route.index("nf_runtime_restore(&runtime)", route_stop)
+          sony_close = route.index("nf_sony_adapter_close(&sony)", route_stop)
+          if not (route_stop < route_restore < sony_close):
+              raise SystemExit(
+                  "route shutdown must drain DNS before route restore and Sony close"
+              )
+
+          route_fail = route.index("if(route_dns_stop!=0)", route_stop)
+          route_fail_return = route.index(
+              "return NF_EXIT_SUITE_DNS_STALLED;", route_fail
+          )
+          if route_fail_return >= route_restore:
+              raise SystemExit("route DNS teardown failure can reach route restore")
+          if status_remove not in route[route_fail:route_fail_return]:
+              raise SystemExit("route DNS teardown failure can leave stale global status")
+          if "route firewall retained" not in route[route_fail:route_fail_return]:
+              raise SystemExit("route fail-closed teardown diagnostic missing")
+
+          suite_config = Path("src/suite_config.c").read_text()
+          valid_mode = suite_config.split("static int valid_mode(", 1)[1].split(
+              "static int valid_interface(", 1
+          )[0]
+          if '"observe"' in valid_mode:
+              raise SystemExit("nanoSUITE strict still admits incomplete observe mode")
           PY
 
       - name: Adapt only standalone SceNet lifecycle assertions
