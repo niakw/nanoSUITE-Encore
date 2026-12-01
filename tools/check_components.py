@@ -53,10 +53,12 @@ def main():
         if data.get(key) != expected:
             fail(f"{key} must remain {expected!r}")
     components = data.get("components")
-    if set(components or {}) != REQUIRED:
-        fail("must pin exactly firewall and dns")
+    if not isinstance(components, dict) or set(components) != REQUIRED:
+        fail("components must be an object pinning exactly firewall and dns")
     for name in sorted(REQUIRED):
         c = components[name]
+        if not isinstance(c, dict):
+            fail(f"{name} must be an object")
         for key in ("repository", "release_tag", "validated_release_sha",
                     "integration_source_sha", "artifact",
                     "artifact_sha256", "license"):
