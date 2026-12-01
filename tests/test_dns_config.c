@@ -1,10 +1,14 @@
 #include "../src/dns_config.h"
 #include "../src/dns_policy.h"
 
+#define _POSIX_C_SOURCE 200809L
 #include <assert.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 static void test_defaults(void) {
     suite_dns_config cfg = {0};
@@ -109,11 +113,51 @@ static void test_mandatory_cannot_be_excepted_or_remapped(void) {
     suite_dns_config_release(&cfg);
 }
 
+static void test_file_loader_rejects_aliasing(void) {
+    static const char profile[] =
+        "[upstream]\n"
+        "server=1.1.1.1\n"
+        "[overrides]\n"
+        "example.org=10.20.30.40\n";
+    char dir[]="/tmp/nanosuite-dns-config-XXXXXX";
+    char path[256],hard[256],sym[256];
+    suite_dns_config cfg={0};
+
+    assert(mkdtemp(dir)!=NULL);
+    assert(snprintf(path,sizeof(path),"%s/profile.ini",dir)>0);
+    assert(snprintf(hard,sizeof(hard),"%s/hard.ini",dir)>0);
+    assert(snprintf(sym,sizeof(sym),"%s/sym.ini",dir)>0);
+
+    int fd=open(path,O_WRONLY|O_CREAT|O_EXCL,0600);
+    assert(fd>=0);
+    assert(write(fd,profile,sizeof(profile)-1)==(ssize_t)(sizeof(profile)-1));
+    assert(close(fd)==0);
+
+    assert(suite_dns_config_load_file(&cfg,path)==0);
+    assert(cfg.rule_count==1);
+    suite_dns_config_release(&cfg);
+
+    assert(link(path,hard)==0);
+    assert(suite_dns_config_load_file(&cfg,path)!=0);
+    assert(unlink(hard)==0);
+
+    assert(symlink(path,sym)==0);
+    assert(suite_dns_config_load_file(&cfg,sym)!=0);
+    assert(unlink(sym)==0);
+
+    assert(suite_dns_config_load_file(&cfg,path)==0);
+    suite_dns_config_release(&cfg);
+
+    assert(unlink(path)==0);
+    assert(rmdir(dir)==0);
+}
+
 int main(void) {
     test_defaults();
     test_custom_profile();
     test_standard_profile_deduplicates_all_mandatory_rules();
     test_mandatory_cannot_be_excepted_or_remapped();
+    test_file_loader_rejects_aliasing();
     puts("dns config tests: OK");
     return 0;
 }
