@@ -17,7 +17,8 @@ mode=allow_internet_except
 reconcile_ms=250
 debug=0
 
-# LAN scope is normally auto-detected. Optional, repeat up to four times:
+# LAN scope is normally auto-detected. Optional, repeat up to four times.
+# Accepted canonical PS5 interfaces: wlan0 | wlan1 | eth0 | lo0
 # trusted_interface=wlan0
 # trusted_interface=eth0
 

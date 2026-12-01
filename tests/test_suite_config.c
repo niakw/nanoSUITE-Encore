@@ -67,6 +67,10 @@ static void test_strict_rejections(void){
         "[suite]\nmode=strict\n[firewall]\nmode=no_internet\n"
         "trusted_interface=wlan0\ntrusted_interface=wlan0\n"
         "[dns]\nenabled=0\n";
+    static const char arbitrary_iface[] =
+        "[suite]\nmode=strict\n[firewall]\nmode=no_internet\n"
+        "trusted_interface=custom0\n"
+        "[dns]\nenabled=0\n";
     static const char strict_firewall[] =
         "[suite]\nmode=strict\n[firewall]\nmode=strict\n"
         "[dns]\nenabled=1\n";
@@ -86,6 +90,8 @@ static void test_strict_rejections(void){
            ==SUITE_CONFIG_MISSING_REQUIRED);
     assert(suite_config_parse(duplicate_iface,sizeof(duplicate_iface)-1,&cfg)
            ==SUITE_CONFIG_DUPLICATE_INTERFACE);
+    assert(suite_config_parse(arbitrary_iface,sizeof(arbitrary_iface)-1,&cfg)
+           ==SUITE_CONFIG_BAD_INTERFACE);
     assert(suite_config_parse(strict_firewall,sizeof(strict_firewall)-1,&cfg)
            ==SUITE_CONFIG_BAD_VALUE);
     assert(suite_config_parse(observe_firewall,sizeof(observe_firewall)-1,&cfg)

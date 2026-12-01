@@ -60,16 +60,13 @@ static int valid_mode(const char *value) {
            !strcmp(value, "rules");
 }
 
-static int valid_interface(const char *name) {
-    size_t n = strlen(name);
-    if (!n || n > SUITE_CONFIG_INTERFACE_MAX) return 0;
-
-    for (size_t i = 0; i < n; ++i) {
-        unsigned char ch = (unsigned char)name[i];
-        if (!(isalnum(ch) || ch == '_' || ch == '-' || ch == '.'))
-            return 0;
-    }
-    return 1;
+static const char *canonical_interface(const char *name) {
+    if (!name) return NULL;
+    if (!strcmp(name, "wlan0")) return "wlan0";
+    if (!strcmp(name, "wlan1")) return "wlan1";
+    if (!strcmp(name, "eth0")) return "eth0";
+    if (!strcmp(name, "lo0")) return "lo0";
+    return NULL;
 }
 
 static int valid_profile(const char *path) {
@@ -187,9 +184,10 @@ suite_config_result suite_config_parse(
                 }
                 seen_debug=1;
             }else if(!strcmp(key,"trusted_interface")){
-                if(!valid_interface(value)){free(buffer);return SUITE_CONFIG_BAD_INTERFACE;}
+                const char *interface_name=canonical_interface(value);
+                if(!interface_name){free(buffer);return SUITE_CONFIG_BAD_INTERFACE;}
                 for(size_t i=0;i<candidate.trusted_interface_count;++i)
-                    if(!strcmp(candidate.trusted_interfaces[i],value)){
+                    if(!strcmp(candidate.trusted_interfaces[i],interface_name)){
                         free(buffer);return SUITE_CONFIG_DUPLICATE_INTERFACE;
                     }
                 if(candidate.trusted_interface_count>=SUITE_CONFIG_MAX_INTERFACES){
@@ -197,7 +195,7 @@ suite_config_result suite_config_parse(
                 }
                 (void)snprintf(
                     candidate.trusted_interfaces[candidate.trusted_interface_count++],
-                    SUITE_CONFIG_INTERFACE_MAX+1u,"%s",value);
+                    SUITE_CONFIG_INTERFACE_MAX+1u,"%s",interface_name);
             }else{
                 free(buffer);return SUITE_CONFIG_UNKNOWN_KEY;
             }
