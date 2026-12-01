@@ -23,6 +23,7 @@ This is defense in depth, not an absolute universal protection guarantee.
 - DNS profile/transport degradation remains retryable, but a DNS SceNet ownership compromise is not: packet/route progression stops and existing enforcement/recovery state is retained fail-closed.
 - Final pool destruction and SceNet Term are forbidden while any client lease remains.
 - A failed shared-pool destruction, final SceNet Term, or aggregate-owner consistency check is terminal for the process and is never retried in-place.
+- Fail-closed terminal exits that intentionally retain SceNet/route/status state keep `nanosuite.lock` held until `_exit`; the singleton is never released into a still-live process with ambiguous native ownership.
 - A refused Firewall updater lease is treated as a shared-owner compromise, not as an optional update failure.
 - An ambiguous Firewall updater lease release is latched for the process; nanoSUITE retains the lease marker and never retries that release in-place.
 - A stalled Firewall update worker retains its SceNet lease, so abnormal shutdown cannot terminate shared networking underneath live native resolver code.
