@@ -47,7 +47,7 @@ jobs:
           test "$(grep -F -c 'suite_legacy_residents_probe(&legacy_path)' .transform-firewall/src/runtime_main.c)" -eq 3
           grep -Fq 'runtime-conflict legacy-resident=' .transform-firewall/src/runtime_main.c
           grep -Fq 'route-firewall=RETAIN_FAIL_CLOSED' .transform-firewall/src/runtime_main.c
-          grep -Fq '!route_legacy_conflict&&policy->runtime.mode == NF_MODE_NO_INTERNET' .transform-firewall/src/runtime_main.c
+          grep -Fq 'route-fallback legacy conflict: retaining route isolation and Sony SceNet lease' .transform-firewall/src/runtime_main.c
           grep -Fq 'suite_ps5_verify_network_privileges(&suite_observed_authid)' .transform-firewall/src/runtime_main.c
           grep -Fq 'mutation=NONE' .transform-firewall/src/runtime_main.c
           grep -Fq 'AUTHID_NOT_PREPROVISIONED' .transform-firewall/src/runtime_main.c
