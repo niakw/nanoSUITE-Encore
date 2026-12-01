@@ -47,7 +47,7 @@ The owner also creates one 64 KiB SceNet pool because the validated nanoDNS 13.6
 
 Client leases are counted independently. This includes the startup-only Firewall HTTPS updater: it acquires a lease before its worker thread is created and releases it only after that worker has completed and been joined. If that release is ambiguous, the ownership compromise is latched and the release is never retried in-process. If the SDK resolver stalls, the lease is intentionally retained until process exit. Final pool destruction and Term are refused while any client remains.
 
-If pool destruction or Term is ambiguous, the owner reports failure rather than clearing its state.
+If pool destruction, final Term or aggregate lease accounting is ambiguous, the owner latches that terminal failure, reports it, and refuses every later cleanup attempt in the same process rather than clearing or retrying the state.
 
 ## DNS supervisor and runtime paths
 
