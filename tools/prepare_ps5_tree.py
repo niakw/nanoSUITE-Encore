@@ -373,6 +373,25 @@ def patch_runtime_main(firewall: Path) -> None:
     )
     text = replace_once(text, loop_marker, loop_block, "DNS tick injection")
 
+    status_loop_marker = (
+        "        if(result!=NF_PACKET_RUNTIME_OK||monotonic_ms()>=next_status) {\n"
+        "            (void)publish_packet_status(app,result,&runtime,sequence++,status_assurance);\n"
+        "            next_status=monotonic_ms()+app->status.heartbeat_ms;\n"
+        "        }\n"
+    )
+    status_loop_insert = (
+        "        if(result!=NF_PACKET_RUNTIME_OK||monotonic_ms()>=next_status) {\n"
+        "            (void)publish_packet_status(app,result,&runtime,sequence++,status_assurance);\n"
+        "            (void)suite_publish_global_status(result,&runtime,status_assurance,\n"
+        "                                             suite_dns_enabled,suite_dns_last,&suite_dns);\n"
+        "            next_status=monotonic_ms()+app->status.heartbeat_ms;\n"
+        "        }\n"
+    )
+    text = replace_once(
+        text, status_loop_marker, status_loop_insert,
+        "global suite status heartbeat",
+    )
+
     stop_marker = (
         "    if(sce_dump_active){\n"
         "        nf_sce_net_dump_poll(&backend.table);\n"
