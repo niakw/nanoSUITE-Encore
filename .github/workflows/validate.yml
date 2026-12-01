@@ -50,6 +50,10 @@ jobs:
           grep -Fq '!route_legacy_conflict&&policy->runtime.mode == NF_MODE_NO_INTERNET' .transform-firewall/src/runtime_main.c
           grep -Fq 'suite_ps5_verify_network_privileges(&suite_observed_authid)' .transform-firewall/src/runtime_main.c
           grep -Fq 'mutation=NONE' .transform-firewall/src/runtime_main.c
+          grep -Fq 'AUTHID_NOT_PREPROVISIONED' .transform-firewall/src/runtime_main.c
+          grep -Fq 'retry=RESTART_ONLY' .transform-firewall/src/runtime_main.c
+          ! grep -Fq 'AUTHID_PREP_FAILED' .transform-firewall/src/runtime_main.c
+          grep -Fq 'NOT_ACQUIRED_AUTHID' .transform-firewall/src/runtime_main.c
           grep -Fq 'kernel_get_ucred_authid' .transform-firewall/src/nanosuite/suite_privilege_ps5.c
           ! grep -R -F 'kernel_set_ucred_authid' .transform-firewall/src/nanosuite
           grep -Fq '/data/nanofirewall/nanofirewall.lock' .transform-firewall/src/nanosuite/suite_legacy_guard.h
@@ -306,7 +310,10 @@ jobs:
           )[0]
           if route.count("suite_legacy_residents_probe(&legacy_path)") != 1:
               raise SystemExit("route runtime legacy conflict monitor missing")
-          if "route_legacy_conflict=1;" not in route or              "result=NF_RUNTIME_COMPROMISED;" not in route:
+          if (
+              "route_legacy_conflict=1;" not in route
+              or "result=NF_RUNTIME_COMPROMISED;" not in route
+          ):
               raise SystemExit("route legacy conflict does not become compromised")
           if "!route_legacy_conflict&&policy->runtime.mode == NF_MODE_NO_INTERNET" not in route:
               raise SystemExit("route legacy conflict can still restore routes")
