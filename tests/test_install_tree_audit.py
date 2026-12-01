@@ -25,7 +25,7 @@ class InstallTreeAuditTests(unittest.TestCase):
             b"ELF\0"
             b"[nanosuite] build-commit=%s firewall-base=%s bearssl=%s startup-path=COMMON\0"
             + (b"1" * 40) + b"\0"
-            + b"f46893df0efabc1d93ce98b373a76e7d85f320cd\0"
+            + b"a6da4a5b90b8733bad747afda3ab817f6415b5f0\0"
             + b"7bea48e5e850ab4cafbe68d3765cdaba13a86d6f\0"
             + b"/data/nanosuite/nanodns4096.ini\0"
             + b"/data/nanosuite/status.bin\0"
@@ -207,7 +207,7 @@ class InstallTreeAuditTests(unittest.TestCase):
             payload = tree / "data/pldmgr/payloads/local/nanosuite/nanosuite.elf"
             payload.write_bytes(
                 payload.read_bytes().replace(
-                    b"f46893df0efabc1d93ce98b373a76e7d85f320cd",
+                    b"a6da4a5b90b8733bad747afda3ab817f6415b5f0",
                     b"7" * 40,
                     1,
                 )
