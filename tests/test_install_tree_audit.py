@@ -25,6 +25,7 @@ class InstallTreeAuditTests(unittest.TestCase):
             b"[nanosuite] build-commit=%s firewall-base=%s startup-path=COMMON\0"
             + (b"1" * 40) + b"\0"
             + (b"3" * 40) + b"\0"
+            + b"7bea48e5e850ab4cafbe68d3765cdaba13a86d6f\0"
             + b"/data/nanosuite/nanodns4096.ini\0"
             + b"/data/nanosuite/status.bin\0"
             + b"/data/nanosuite/nanosuite.log\0"
@@ -180,6 +181,21 @@ class InstallTreeAuditTests(unittest.TestCase):
             result = self.run_audit(tree)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("does not embed the manifest Firewall", result.stdout)
+
+    def test_bearssl_manifest_sha_must_be_embedded_in_final_elf(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tree = self.make_tree(Path(td))
+            payload = tree / "data/pldmgr/payloads/local/nanosuite/nanosuite.elf"
+            payload.write_bytes(
+                payload.read_bytes().replace(
+                    b"7bea48e5e850ab4cafbe68d3765cdaba13a86d6f",
+                    b"6" * 40,
+                    1,
+                )
+            )
+            result = self.run_audit(tree)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("does not embed the manifest BearSSL", result.stdout)
 
 
 if __name__ == "__main__":
