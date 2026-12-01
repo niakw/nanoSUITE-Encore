@@ -33,6 +33,7 @@ struct suite_dns_engine {
     int config_ready;
     int config_fallback;
 
+    pthread_mutex_t listener_lock;
     int listener4;
     int listener6;
     uint16_t bound_port4;
@@ -75,6 +76,22 @@ static void close_fd(int *fd) {
     }
 }
 
+static int listener_fd(suite_dns_engine *e, int family) {
+    int fd;
+    pthread_mutex_lock(&e->listener_lock);
+    fd = family == AF_INET ? e->listener4 : e->listener6;
+    pthread_mutex_unlock(&e->listener_lock);
+    return fd;
+}
+
+static uint16_t listener_port(suite_dns_engine *e, int family) {
+    uint16_t port;
+    pthread_mutex_lock(&e->listener_lock);
+    port = family == AF_INET ? e->bound_port4 : e->bound_port6;
+    pthread_mutex_unlock(&e->listener_lock);
+    return port;
+}
+
 static uint16_t socket_bound_port(int fd, int family) {
     if (family == AF_INET) {
         struct sockaddr_in addr;
@@ -113,10 +130,19 @@ static int open_listener4(suite_dns_engine *e) {
         return -1;
     }
 
-    e->listener4 = fd;
-    e->bound_port4 = socket_bound_port(fd, AF_INET);
+    {
+        uint16_t port = socket_bound_port(fd, AF_INET);
+        if (!port) {
+            close_fd(&fd);
+            return -1;
+        }
+        pthread_mutex_lock(&e->listener_lock);
+        e->listener4 = fd;
+        e->bound_port4 = port;
+        pthread_mutex_unlock(&e->listener_lock);
+    }
     e->retry4_at_ms = 0;
-    return e->bound_port4 ? 0 : -1;
+    return 0;
 }
 
 static int open_listener6(suite_dns_engine *e) {
@@ -145,7 +171,7 @@ static int open_listener6(suite_dns_engine *e) {
      * Port 0 is used by host tests. In that case bind IPv6 to the already
      * allocated IPv4 port so both listeners still represent one DNS service.
      */
-    port = e->requested_port ? e->requested_port : e->bound_port4;
+    port = e->requested_port ? e->requested_port : listener_port(e, AF_INET);
 
     memset(&addr, 0, sizeof(addr));
     addr.sin6_family = AF_INET6;
@@ -157,22 +183,36 @@ static int open_listener6(suite_dns_engine *e) {
         return -1;
     }
 
-    e->listener6 = fd;
-    e->bound_port6 = socket_bound_port(fd, AF_INET6);
+    {
+        uint16_t bound = socket_bound_port(fd, AF_INET6);
+        if (!bound) {
+            close_fd(&fd);
+            return -1;
+        }
+        pthread_mutex_lock(&e->listener_lock);
+        e->listener6 = fd;
+        e->bound_port6 = bound;
+        pthread_mutex_unlock(&e->listener_lock);
+    }
     e->retry6_at_ms = 0;
-    return e->bound_port6 ? 0 : -1;
+    return 0;
 }
 
 static void invalidate_listener(suite_dns_engine *e, int family) {
+    pthread_mutex_lock(&e->listener_lock);
     if (family == AF_INET) {
         close_fd(&e->listener4);
         e->bound_port4 = 0;
-        e->retry4_at_ms = now_ms() + LISTENER_RETRY_MS;
     } else {
         close_fd(&e->listener6);
         e->bound_port6 = 0;
-        e->retry6_at_ms = now_ms() + LISTENER_RETRY_MS;
     }
+    pthread_mutex_unlock(&e->listener_lock);
+
+    if (family == AF_INET)
+        e->retry4_at_ms = now_ms() + LISTENER_RETRY_MS;
+    else
+        e->retry6_at_ms = now_ms() + LISTENER_RETRY_MS;
 }
 
 static int open_upstream_socket(const suite_dns_upstream *upstream) {
@@ -375,11 +415,11 @@ static void handle_listener(suite_dns_engine *e, int family, int fd) {
 static void maybe_restore_listeners(suite_dns_engine *e) {
     int64_t now = now_ms();
 
-    if (e->listener4 < 0 && now >= e->retry4_at_ms)
+    if (listener_fd(e, AF_INET) < 0 && now >= e->retry4_at_ms)
         (void)open_listener4(e);
 
     if (e->config.bind6_enabled &&
-        e->listener6 < 0 &&
+        listener_fd(e, AF_INET6) < 0 &&
         now >= e->retry6_at_ms)
         (void)open_listener6(e);
 }
@@ -395,13 +435,17 @@ static void *dns_worker(void *opaque) {
 
         maybe_restore_listeners(e);
 
-        if (e->listener4 >= 0) {
-            pfds[count] = (struct pollfd){.fd=e->listener4,.events=POLLIN,.revents=0};
-            families[count++] = AF_INET;
-        }
-        if (e->listener6 >= 0) {
-            pfds[count] = (struct pollfd){.fd=e->listener6,.events=POLLIN,.revents=0};
-            families[count++] = AF_INET6;
+        {
+            int fd4 = listener_fd(e, AF_INET);
+            int fd6 = listener_fd(e, AF_INET6);
+            if (fd4 >= 0) {
+                pfds[count] = (struct pollfd){.fd=fd4,.events=POLLIN,.revents=0};
+                families[count++] = AF_INET;
+            }
+            if (fd6 >= 0) {
+                pfds[count] = (struct pollfd){.fd=fd6,.events=POLLIN,.revents=0};
+                families[count++] = AF_INET6;
+            }
         }
 
         if (count == 0) {
@@ -432,10 +476,12 @@ static void *dns_worker(void *opaque) {
 }
 
 static void close_runtime_sockets(suite_dns_engine *e) {
+    pthread_mutex_lock(&e->listener_lock);
     close_fd(&e->listener4);
     close_fd(&e->listener6);
     e->bound_port4 = 0;
     e->bound_port6 = 0;
+    pthread_mutex_unlock(&e->listener_lock);
 
     for (size_t i = 0; i < SUITE_DNS_MAX_UPSTREAMS; ++i)
         close_fd(&e->upstream_fds[i]);
@@ -470,10 +516,12 @@ static suite_component_result dns_start(void *ctx) {
     if (!e || !e->config_ready || e->worker_created)
         return SUITE_COMPONENT_COMPROMISED;
 
+    pthread_mutex_lock(&e->listener_lock);
     e->listener4 = -1;
     e->listener6 = -1;
     e->bound_port4 = 0;
     e->bound_port6 = 0;
+    pthread_mutex_unlock(&e->listener_lock);
     e->retry4_at_ms = 0;
     e->retry6_at_ms = 0;
     for (size_t i = 0; i < SUITE_DNS_MAX_UPSTREAMS; ++i)
@@ -507,7 +555,7 @@ static suite_component_result dns_verify(void *ctx) {
 
     if (!e->worker_created ||
         atomic_load_explicit(&e->worker_done, memory_order_acquire) ||
-        e->listener4 < 0) {
+        listener_fd(e, AF_INET) < 0) {
         e->state = SUITE_DNS_DEGRADED;
         return SUITE_COMPONENT_RETRYABLE;
     }
@@ -563,6 +611,10 @@ int suite_dns_engine_create(
 
     (void)snprintf(e->profile_path, sizeof(e->profile_path), "%s", profile_path);
     e->requested_port = listen_port;
+    if (pthread_mutex_init(&e->listener_lock, NULL) != 0) {
+        free(e);
+        return -1;
+    }
     e->listener4 = -1;
     e->listener6 = -1;
     for (size_t i = 0; i < SUITE_DNS_MAX_UPSTREAMS; ++i)
@@ -573,11 +625,18 @@ int suite_dns_engine_create(
     return 0;
 }
 
-void suite_dns_engine_destroy(suite_dns_engine **engine) {
-    if (!engine || !*engine) return;
-    (void)dns_stop(*engine);
+int suite_dns_engine_destroy(suite_dns_engine **engine) {
+    suite_component_result stopped;
+    if (!engine || !*engine) return 0;
+
+    stopped = dns_stop(*engine);
+    if (stopped != SUITE_COMPONENT_OK)
+        return -1;
+
+    (void)pthread_mutex_destroy(&(*engine)->listener_lock);
     free(*engine);
     *engine = NULL;
+    return 0;
 }
 
 suite_component_ops suite_dns_engine_component_ops(suite_dns_engine *engine) {
@@ -604,10 +663,12 @@ int suite_dns_engine_get_status(
     out->mandatory_duplicates_skipped =
         e->config_ready ? e->config.mandatory_duplicates_skipped : 0;
 
+    pthread_mutex_lock((pthread_mutex_t *)&e->listener_lock);
     out->bound_port4 = e->bound_port4;
     out->bound_port6 = e->bound_port6;
     out->ipv4_listener_active = e->listener4 >= 0;
     out->ipv6_listener_active = e->listener6 >= 0;
+    pthread_mutex_unlock((pthread_mutex_t *)&e->listener_lock);
     out->worker_alive = e->worker_created &&
         !atomic_load_explicit(&e->worker_done, memory_order_acquire);
     out->config_fallback = e->config_fallback;
