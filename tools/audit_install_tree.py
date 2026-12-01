@@ -188,6 +188,8 @@ def audit_tree(
     components = lock.get("components")
     if not isinstance(components, dict) or set(components) != {"firewall", "dns"}:
         fail("COMPONENTS.lock: expected exactly firewall and dns components")
+    if not all(isinstance(components[name], dict) for name in ("firewall", "dns")):
+        fail("COMPONENTS.lock: firewall and dns entries must be objects")
 
     expected_keys = {
         "schema",
