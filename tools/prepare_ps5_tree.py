@@ -1327,6 +1327,29 @@ def main() -> None:
         if forbidden in runtime:
             fail(f"stale AuthID admission gate remains: {forbidden}")
 
+    global_status_function = runtime.split(
+        "static int suite_publish_global_status_values(", 1
+    )[1].split(
+        "static void suite_firewall_status_projection(", 1
+    )[0]
+    for required in (
+        "SUITE_STATUS_FLAG_DNS_WORKER",
+        "SUITE_STATUS_FLAG_DNS_IPV4",
+        "SUITE_STATUS_FLAG_DNS_IPV6",
+        "SUITE_STATUS_FLAG_DNS_CONFIG_FALLBACK",
+        "dns_status.config_fallback",
+        "record.dns_queries=dns_status.queries",
+        "record.dns_local_responses=dns_status.local_responses",
+    ):
+        if required not in global_status_function:
+            fail(f"global DNS status evidence missing: {required}")
+
+    status_header = (
+        firewall / "src" / "nanosuite" / "suite_status_wire.h"
+    ).read_text(encoding="utf-8")
+    if "#define SUITE_STATUS_FLAG_DNS_CONFIG_FALLBACK 0x00000010u" not in status_header:
+        fail("DNS config fallback status flag ABI missing")
+
     legacy_guard_source = (
         firewall / "src" / "nanosuite" / "suite_legacy_guard.c"
     ).read_text(encoding="utf-8")
