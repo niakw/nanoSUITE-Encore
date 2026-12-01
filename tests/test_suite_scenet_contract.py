@@ -95,6 +95,14 @@ class SharedSceNetContract(unittest.TestCase):
             "g_net.close_failure = SUITE_SCENET_TERM_FAILED",
             close,
         )
+        opened=SOURCE.split("suite_scenet_result suite_scenet_ps5_open(",1)[1]
+        pool_rollback=opened.split("if (g_net.pool_id < 0)",1)[1].split(
+            "return SUITE_SCENET_OK",1
+        )[0]
+        self.assertIn(
+            "g_net.close_failure = SUITE_SCENET_TERM_FAILED",
+            pool_rollback,
+        )
         self.assertIn(
             "g_net.close_failure = SUITE_SCENET_BAD_STATE",
             close,
