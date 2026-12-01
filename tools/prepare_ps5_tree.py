@@ -845,7 +845,15 @@ def patch_shared_scenet_backends(firewall: Path) -> None:
     text = replace_once(
         text,
         "        if(s&&s->net_initialized&&s->net_term)(void)s->net_term();\n",
-        "        if(s&&s->net_initialized)(void)suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_NATIVE_SELECTIVE);\n",
+        "        if(s&&s->net_initialized){\n"
+        "            suite_scenet_result shared=suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_NATIVE_SELECTIVE);\n"
+        "            if(shared!=SUITE_SCENET_OK){\n"
+        "                nf_log_printf(\"[nanosuite] native-selective recovery shared-scenet release=FAILED result=%s ownership=RETAINED\\n\",\n"
+        "                              suite_scenet_result_name(shared));\n"
+        "                return -1;\n"
+        "            }\n"
+        "            s->net_initialized=0;\n"
+        "        }\n",
         "native recovery shared release",
     )
     old = (
@@ -946,7 +954,12 @@ def patch_shared_scenet_backends(firewall: Path) -> None:
         "    if(a->qualification.native_abi.success_known[NF_NATIVE_OP_NET_TERM]&&\n"
         "       suite_scenet_ps5_require_term_raw(\n"
         "           a->qualification.native_abi.success_raw[NF_NATIVE_OP_NET_TERM])!=SUITE_SCENET_OK){\n"
-        "        (void)suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_SONY_ADAPTER);\n"
+        "        suite_scenet_result shared=suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_SONY_ADAPTER);\n"
+        "        if(shared!=SUITE_SCENET_OK){\n"
+        "            nf_log_printf(\"[nanosuite] sony-adapter shared-scenet release=FAILED result=%s ownership=RETAINED\\n\",\n"
+        "                          suite_scenet_result_name(shared));\n"
+        "            return NF_SONY_ADAPTER_NET_INIT_FAILED;\n"
+        "        }\n"
         "        dlclose(a->module);memset(a,0,sizeof(*a));\n"
         "        return NF_SONY_ADAPTER_NET_INIT_FAILED;\n"
         "    }\n"
