@@ -40,7 +40,6 @@ static int valid_mode(const char *value) {
     return !strcmp(value, "allow_internet_except") ||
            !strcmp(value, "block_internet_except") ||
            !strcmp(value, "no_internet") ||
-           !strcmp(value, "observe") ||
            !strcmp(value, "rules");
 }
 
