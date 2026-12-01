@@ -159,6 +159,31 @@ static void test_disabled_never_acquires(const char *profile) {
     assert(release_calls == 0);
 }
 
+static void test_bridge_compromise_is_not_owner_compromise(const char *profile) {
+    suite_dns_supervisor supervisor;
+
+    reset_fakes();
+    suite_dns_supervisor_init(
+        &supervisor, profile, 0, 1, &fake_ops);
+
+    /* Simulate a DNS-component-local terminal fault before engine startup. */
+    supervisor.bridge.compromised = 1;
+    assert(suite_dns_supervisor_start(&supervisor) == -1);
+    assert(acquire_calls == 1);
+    assert(supervisor.lease_active);
+    assert(!supervisor.compromised);
+
+    /*
+     * Because shared ownership itself is still proven, shutdown may release
+     * the DNS lease normally after the bridge reports a clean no-engine stop.
+     */
+    assert(suite_dns_supervisor_stop(&supervisor) == 0);
+    assert(release_calls == 1);
+    assert(!supervisor.lease_active);
+    assert(!supervisor.compromised);
+    assert(supervisor.stop_failure == SUITE_DNS_STOP_NONE);
+}
+
 int main(void) {
     const char *profile = "/tmp/nanosuite-supervisor-profile.ini";
 
@@ -169,6 +194,7 @@ int main(void) {
     test_lease_failure_latches_compromise(profile);
     test_release_failure_latches_and_preserves_lease(profile);
     test_disabled_never_acquires(profile);
+    test_bridge_compromise_is_not_owner_compromise(profile);
 
     assert(unlink(profile) == 0);
     puts("dns supervisor tests: OK");
