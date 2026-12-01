@@ -128,16 +128,20 @@ The internal Firewall component may retain its own private status record under `
 
 Normal order:
 
-1. DNS worker stop and join;
-2. DNS shared SceNet lease release;
-3. public suite status removal;
-4. selective route restoration;
-5. default-route restoration;
-6. IPFW restoration;
-7. remaining component leases release;
-8. shared SceNet pool destroy;
-9. final SceNet Term;
-10. log/lock cleanup.
+1. request Firewall HTTPS updater stop and join it;
+2. release the updater SceNet lease;
+3. DNS worker stop and join;
+4. DNS shared SceNet lease release;
+5. public suite status removal;
+6. selective route restoration;
+7. default-route restoration;
+8. IPFW restoration;
+9. remaining component leases release;
+10. shared SceNet pool destroy;
+11. final SceNet Term;
+12. log/lock cleanup.
+
+The updater is drained before DNS because its native resolver may depend on the console's loopback DNS configuration. If that worker does not finish within the bounded shutdown wait, nanoSUITE retains its SceNet lease and leaves DNS alive until terminal process exit instead of removing the resolver underneath live native code.
 
 A failed DNS worker join or DNS lease release takes a terminal fail-closed path. It does not continue into normal Firewall teardown. On the route-isolation fallback this means returning before `nf_runtime_restore()` and before releasing the qualified Sony-adapter SceNet lease.
 
