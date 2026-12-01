@@ -326,7 +326,7 @@ suite_config_result suite_config_write_firewall_projection(
     const char *filename) {
     char rendered[1024];
     size_t length=0;
-    char tmpname[128];
+    char tmpname[128] = {0};
     struct timespec now;
     int dfd=-1,fd=-1;
     suite_config_result result=SUITE_CONFIG_PROJECTION_FAILED;
@@ -364,7 +364,8 @@ suite_config_result suite_config_write_firewall_projection(
 
 done:
     if(fd>=0)(void)close(fd);
-    if(result!=SUITE_CONFIG_OK)(void)unlinkat(dfd,tmpname,0);
+    if(result!=SUITE_CONFIG_OK&&tmpname[0])
+        (void)unlinkat(dfd,tmpname,0);
     (void)close(dfd);
     return result;
 }
