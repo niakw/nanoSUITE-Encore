@@ -45,6 +45,8 @@ jobs:
           ! grep -Fq 'suite_dns_bridge_tick(&suite_dns)' .transform-firewall/src/runtime_main.c
           ! grep -Fq 'suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_DNS)' .transform-firewall/src/runtime_main.c
           ! grep -Fq 'suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DNS)' .transform-firewall/src/runtime_main.c
+          grep -Fq 'exit_code!=NF_EXIT_SUITE_DNS_STALLED' .transform-firewall/src/runtime_main.c
+          ! grep -Fq 'suite_scenet_finalize("NORMAL_RUNTIME_RETURN")!=0&&exit_code==0' .transform-firewall/src/runtime_main.c
           grep -Fq '_Static_assert(NF_STATE_VERIFIED == SUITE_STATUS_FIREWALL_STATE_VERIFIED' .transform-firewall/src/runtime_main.c
           grep -Fq '_Static_assert(NF_STATUS_POLICY_NATIVE_SELECTIVE_V1 == SUITE_STATUS_FIREWALL_ASSURANCE_NATIVE_SELECTIVE_V1' .transform-firewall/src/runtime_main.c
           python3 - <<'PY'
