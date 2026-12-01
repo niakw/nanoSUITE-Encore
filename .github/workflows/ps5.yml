@@ -80,13 +80,15 @@ jobs:
           grep -Fq 'g_net.pool_destroy(g_net.pool_id)' firewall/src/nanosuite/suite_scenet_ps5.c
           ! grep -Eq 'sceNetPoolCreate|sceNetPoolDestroy' firewall/src/nanosuite/dns_engine.c
           grep -Fq 'kernel_get_ucred_authid' firewall/src/nanosuite/suite_privilege_ps5.c
+          grep -Fq 'result is not DNS admission authority' firewall/src/nanosuite/suite_privilege_ps5.h
           ! grep -R -Fq 'kernel_set_ucred_authid' firewall/src/nanosuite
           grep -Fq 'fcntl(fd, F_GETLK, &probe)' firewall/src/nanosuite/suite_legacy_guard.c
           test "$(grep -F -c 'suite_legacy_residents_probe(&legacy_path)' firewall/src/runtime_main.c)" -eq 3
           grep -Fq 'runtime-conflict legacy-resident=' firewall/src/runtime_main.c
           grep -Fq 'route-fallback legacy conflict: retaining route isolation and Sony SceNet lease' firewall/src/runtime_main.c
-          grep -Fq 'AUTHID_NOT_PREPROVISIONED' firewall/src/runtime_main.c
-          grep -Fq 'retry=RESTART_ONLY' firewall/src/runtime_main.c
+          grep -Fq 'mutation=NONE admission=LISTENER_CAPABILITY' firewall/src/runtime_main.c
+          grep -Fq 'admission=LISTENER_CAPABILITY firewall=ROUTE_ISOLATION_V1' firewall/src/runtime_main.c
+          ! grep -Eq 'AUTHID_PREP_FAILED|AUTHID_NOT_PREPROVISIONED|NOT_ACQUIRED_AUTHID' firewall/src/runtime_main.c
 
       - name: Gate candidate on transformed Firewall contracts
         run: |
@@ -116,11 +118,11 @@ jobs:
           strings nanosuite.elf | grep -Fq '/data/nanosuite/nanosuite.lock'
           strings nanosuite.elf | grep -Fq '/data/nanofirewall/nanofirewall.lock'
           strings nanosuite.elf | grep -Fq '/data/nanodns/resident.lock'
-          strings nanosuite.elf | grep -Fq 'mutation=NONE'
-          strings nanosuite.elf | grep -Fq 'AUTHID_NOT_PREPROVISIONED'
+          strings nanosuite.elf | grep -Fq 'mutation=NONE admission=LISTENER_CAPABILITY'
+          strings nanosuite.elf | grep -Fq 'dns-admission=LISTENER_CAPABILITY'
           strings nanosuite.elf | grep -Fq 'runtime-conflict legacy-resident='
           strings nanosuite.elf | grep -Fq 'retaining route isolation and Sony SceNet lease'
-          ! strings nanosuite.elf | grep -Fq 'AUTHID_PREP_FAILED'
+          ! strings nanosuite.elf | grep -Eq 'AUTHID_PREP_FAILED|AUTHID_NOT_PREPROVISIONED|NOT_ACQUIRED_AUTHID'
           ! strings nanosuite.elf | grep -Fq '/data/nanosuite/firewall/nanofirewall.log'
           grep -Fq '#define NF_PS5_LOCK_PATH "/data/nanosuite/nanosuite.lock"' src/ps5_runtime_io.h
 
