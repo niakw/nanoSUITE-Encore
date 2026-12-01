@@ -12,17 +12,24 @@ This is defense in depth, not an absolute universal protection guarantee.
 - One process owns the integrated runtime.
 - One shared SceNet owner performs process-level Init/Term.
 - One shared 64 KiB SceNet pool supports socket-based DNS operation.
-- Every Firewall backend, the Firewall startup update worker and the DNS worker own explicit SceNet leases while active.
+- Every Firewall backend and the Firewall startup update worker own explicit SceNet leases while active.
+- One DNS supervisor owns the DNS SceNet lease and is the only layer allowed to start/tick/stop the DNS bridge.
 - Final pool destruction and SceNet Term are forbidden while any client lease remains.
 - A stalled Firewall update worker retains its SceNet lease, so abnormal shutdown cannot terminate shared networking underneath live native resolver code.
 - Firewall admission precedes DNS global verification.
 - DNS success never upgrades a failed Firewall.
 - DNS failure never automatically tears down an already verified Firewall during runtime.
-- DNS worker teardown is completed before native Firewall restoration.
+- DNS worker teardown and DNS lease release are completed before native Firewall restoration on both packet and route-isolation runtimes.
 - If DNS teardown or its lease release is ambiguous, normal Firewall/SceNet teardown is aborted.
 - Broad route flushes are forbidden.
 - Native cleanup remains ownership-scoped.
 - Global suite status is removed before network teardown so a stale VERIFIED record cannot survive a controlled shutdown.
+
+## Integrated mode boundary
+
+nanoSUITE strict admits `allow_internet_except`, `block_internet_except`, `no_internet` and `rules`. The parent Firewall `observe` mode is not currently admitted because it does not yet carry the same integrated DNS/global-status lifecycle. Rejecting it is deliberate; nanoSUITE does not silently run a partial integration.
+
+For `no_internet`, the qualified packet runtime is preferred when available. The parent route-isolation fallback remains supported and now uses the same DNS supervisor, global status contract and DNS-before-Firewall teardown ordering.
 
 ## Parent-code preservation
 
