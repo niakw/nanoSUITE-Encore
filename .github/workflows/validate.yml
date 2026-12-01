@@ -38,6 +38,16 @@ jobs:
           from pathlib import Path
 
           runtime = Path(".transform-firewall/src/runtime_main.c").read_text()
+          global_status = runtime.split(
+              "static int suite_publish_global_status(", 1
+          )[1].split("static uint64_t monotonic_ms(", 1)[0]
+          compromise_gate = (
+              "if(result==NF_PACKET_RUNTIME_COMPROMISED||\n"
+              "       record.dns_state==SUITE_STATUS_DNS_COMPROMISED)"
+          )
+          if compromise_gate not in global_status:
+              raise SystemExit("component compromise does not dominate global status")
+
           packet = runtime.split("static int run_packet_runtime(", 1)[1].split(
               "static int run_observe_runtime", 1
           )[0]
