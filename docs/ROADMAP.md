@@ -52,6 +52,7 @@ Rather than rewriting the validated Firewall orchestration into a new implementa
 - [x] one singleton lock;
 - [x] read-only admission guard against active/unprovable standalone nanoFIREWALL/nanoDNS residents;
 - [x] stale unlocked legacy lock files accepted without deletion;
+- [x] DNS AuthID admission is verification-only; integrated code never rewrites process AuthID;
 - [x] one shared SceNet Init/Term;
 - [x] one shared 64 KiB SceNet socket pool;
 - [x] one root configuration;
@@ -74,6 +75,7 @@ Required evidence:
 - [ ] standalone parent active-lock conflict refuses nanoSUITE with exit 22 before log/network side effects;
 - [ ] stale unlocked parent lock files do not block nanoSUITE startup;
 - [ ] single resident / no duplicate Firewall or nanoDNS payload;
+- [ ] loader-provided AuthID is logged as `READY_UNCHANGED` with `mutation=NONE`;
 - [ ] shared SceNet init + pool startup succeeds;
 - [ ] Firewall selective packet-effect transition succeeds;
 - [ ] `no_internet` packet path or route-isolation fallback reports the expected assurance and DNS supervisor state;
