@@ -7,15 +7,22 @@
 
 typedef int (*suite_scenet_init_fn)(void);
 typedef int (*suite_scenet_term_fn)(void);
+typedef int (*suite_scenet_pool_create_fn)(const char *name,int size,int flags);
+typedef int (*suite_scenet_pool_destroy_fn)(int memid);
+
+#define SUITE_SCENET_POOL_BYTES (64 * 1024)
 
 typedef struct {
     void *module;
     suite_scenet_init_fn init;
     suite_scenet_term_fn term;
+    suite_scenet_pool_create_fn pool_create;
+    suite_scenet_pool_destroy_fn pool_destroy;
     suite_net_owner owner;
 
     int init_raw;
     int term_raw;
+    int pool_id;
 
     uint32_t client_leases[SUITE_SCENET_CLIENT_COUNT];
 
@@ -60,13 +67,18 @@ suite_scenet_result suite_scenet_ps5_open(void) {
 
     if (g_net.opened) return SUITE_SCENET_BAD_STATE;
     memset(&g_net, 0, sizeof(g_net));
+    g_net.pool_id = -1;
 
     g_net.module = dlopen("libSceNet.sprx", RTLD_LAZY | RTLD_LOCAL);
     if (!g_net.module) return SUITE_SCENET_UNAVAILABLE;
 
     g_net.init = (suite_scenet_init_fn)dlsym(g_net.module, "sceNetInit");
     g_net.term = (suite_scenet_term_fn)dlsym(g_net.module, "sceNetTerm");
-    if (!g_net.init || !g_net.term) {
+    g_net.pool_create = (suite_scenet_pool_create_fn)dlsym(
+        g_net.module, "sceNetPoolCreate");
+    g_net.pool_destroy = (suite_scenet_pool_destroy_fn)dlsym(
+        g_net.module, "sceNetPoolDestroy");
+    if (!g_net.init || !g_net.term || !g_net.pool_create || !g_net.pool_destroy) {
         dlclose(g_net.module);
         memset(&g_net, 0, sizeof(g_net));
         return SUITE_SCENET_UNAVAILABLE;
@@ -82,6 +94,20 @@ suite_scenet_result suite_scenet_ps5_open(void) {
 
     g_net.base_lease = 1;
     g_net.opened = 1;
+    g_net.pool_id = g_net.pool_create("nanosuite", SUITE_SCENET_POOL_BYTES, 0);
+    if (g_net.pool_id < 0) {
+        rc = suite_net_release(&g_net.owner);
+        if (rc == SUITE_NET_OK) {
+            g_net.base_lease = 0;
+            dlclose(g_net.module);
+            memset(&g_net, 0, sizeof(g_net));
+            return SUITE_SCENET_POOL_FAILED;
+        }
+        /* Term itself became ambiguous. Preserve the loaded context until
+         * process exit instead of pretending startup cleanup completed. */
+        return SUITE_SCENET_TERM_FAILED;
+    }
+
     return SUITE_SCENET_OK;
 }
 
@@ -155,6 +181,14 @@ suite_scenet_result suite_scenet_ps5_close(int *term_raw_out) {
     if (client_total() != 0)
         return SUITE_SCENET_DEFERRED;
 
+    /* nanoDNS 13.60 requires a SceNet socket pool. Destroy it only after
+     * every client lease is gone and before the one real sceNetTerm. */
+    if (g_net.pool_id >= 0) {
+        if (!g_net.pool_destroy || g_net.pool_destroy(g_net.pool_id) != 0)
+            return SUITE_SCENET_POOL_FAILED;
+        g_net.pool_id = -1;
+    }
+
     rc = suite_net_release(&g_net.owner);
     if (rc == SUITE_NET_TERM_FAILED) {
         if (term_raw_out) *term_raw_out = g_net.term_raw;
@@ -182,6 +216,7 @@ const char *suite_scenet_result_name(suite_scenet_result result) {
     case SUITE_SCENET_UNAVAILABLE: return "UNAVAILABLE";
     case SUITE_SCENET_BAD_STATE: return "BAD_STATE";
     case SUITE_SCENET_TERM_FAILED: return "TERM_FAILED";
+    case SUITE_SCENET_POOL_FAILED: return "POOL_FAILED";
     default: return "UNKNOWN";
     }
 }
