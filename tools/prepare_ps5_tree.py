@@ -159,8 +159,20 @@ def patch_runtime_main(firewall: Path) -> None:
         '#include "nanosuite/suite_privilege_ps5.h"\n'
         '#include "nanosuite/suite_scenet_ps5.h"\n'
         '#include "nanosuite/suite_config.h"\n'
-        '#include "nanosuite/suite_status_ps5.h"\n',
-        "suite includes",
+        '#include "nanosuite/suite_status_ps5.h"\n'
+        '\n'
+        '_Static_assert(NF_STATE_OBSERVE == SUITE_STATUS_FIREWALL_STATE_OBSERVE, "Firewall state wire drift");\n'
+        '_Static_assert(NF_STATE_APPLYING == SUITE_STATUS_FIREWALL_STATE_APPLYING, "Firewall state wire drift");\n'
+        '_Static_assert(NF_STATE_VERIFYING == SUITE_STATUS_FIREWALL_STATE_VERIFYING, "Firewall state wire drift");\n'
+        '_Static_assert(NF_STATE_VERIFIED == SUITE_STATUS_FIREWALL_STATE_VERIFIED, "Firewall state wire drift");\n'
+        '_Static_assert(NF_STATE_RESTORING == SUITE_STATUS_FIREWALL_STATE_RESTORING, "Firewall state wire drift");\n'
+        '_Static_assert(NF_STATE_RESTORED == SUITE_STATUS_FIREWALL_STATE_RESTORED, "Firewall state wire drift");\n'
+        '_Static_assert(NF_STATE_DEGRADED == SUITE_STATUS_FIREWALL_STATE_DEGRADED, "Firewall state wire drift");\n'
+        '_Static_assert(NF_STATUS_POLICY_NONE == SUITE_STATUS_FIREWALL_ASSURANCE_NONE, "Firewall assurance wire drift");\n'
+        '_Static_assert(NF_STATUS_POLICY_ROUTE_ISOLATION_V1 == SUITE_STATUS_FIREWALL_ASSURANCE_ROUTE_ISOLATION_V1, "Firewall assurance wire drift");\n'
+        '_Static_assert(NF_STATUS_POLICY_PACKET_FILTER_V1 == SUITE_STATUS_FIREWALL_ASSURANCE_PACKET_FILTER_V1, "Firewall assurance wire drift");\n'
+        '_Static_assert(NF_STATUS_POLICY_NATIVE_SELECTIVE_V1 == SUITE_STATUS_FIREWALL_ASSURANCE_NATIVE_SELECTIVE_V1, "Firewall assurance wire drift");\n',
+        "suite includes and status wire ABI assertions",
     )
 
     text = replace_once(
