@@ -50,6 +50,8 @@ The guard opens an existing lock file with `O_NOFOLLOW` and uses `F_GETLK` to qu
 
 The same probe is repeated from both active runtime families. A late conflict on the packet path changes the packet result to `COMPROMISED`, publishes that state and enters the parent's fault-retention shutdown. On the route-isolation fallback it sets a dedicated legacy-conflict latch and returns before both `nf_runtime_restore()` and `nf_sony_adapter_close()`, retaining route isolation **and** the Sony shared-SceNet lease instead of racing another network owner or terminating the shared network context underneath retained route state.
 
+The same Sony-lease retention rule applies when `nf_runtime_restore()` itself fails for any reason: the route runtime returns immediately before adapter close. The top-level shared owner therefore still sees an active client and refuses final SceNet termination.
+
 ## Process credential boundary
 
 The standalone nanoDNS code can rewrite its process AuthID to `0x4801000000000013`. nanoSUITE does not inherit that behavior because the integrated process also owns the Firewall runtime. The suite reads the current AuthID from the pinned SDK for diagnostics only and never calls `kernel_set_ucred_authid`.
