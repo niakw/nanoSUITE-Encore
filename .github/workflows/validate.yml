@@ -48,6 +48,12 @@ jobs:
             -Isrc -o build/test_dns_config_san \
             src/dns_policy.c src/dns_config.c tests/test_dns_config.c
           ASAN_OPTIONS=detect_leaks=1 ./build/test_dns_config_san
+          cc -Wall -Wextra -Werror -std=c11 -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Isrc -o build/test_dns_request_san \
+            src/dns_policy.c src/dns_config.c src/dns_wire.c \
+            src/dns_upstream.c src/dns_request.c tests/test_dns_request.c
+          ASAN_OPTIONS=detect_leaks=1 ./build/test_dns_request_san
       - name: Ensure no release claim exists yet
         run: |
           grep -q "No public release yet" README.md
