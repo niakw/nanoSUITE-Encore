@@ -298,10 +298,50 @@ def patch_runtime_main(firewall: Path) -> None:
         'syscall(SYS_thr_set_name,-1,"nanosuite")',
         "process thread label",
     )
+    config_load_marker = (
+        "    if (nf_ps5_load_policy(NF_PS5_CONFIG_PATH, &policy) != 0) {\n"
+        "        nf_ps5_lock_release(&lock_fd);\n"
+        "        nf_log_close();\n"
+        "        return 2;\n"
+        "    }\n"
+    )
+    config_load_insert = (
+        "    suite_config_result suite_cfg_rc=\n"
+        "        suite_config_load_file(SUITE_CONFIG_PATH,&g_suite_config);\n"
+        "    if(suite_cfg_rc!=SUITE_CONFIG_OK){\n"
+        "        nf_log_printf(\"[nanosuite] ERROR global-config=%s path=%s exit=2\\n\",\n"
+        "                      suite_config_result_name(suite_cfg_rc),SUITE_CONFIG_PATH);\n"
+        "        nf_ps5_lock_release(&lock_fd);\n"
+        "        nf_log_close();\n"
+        "        return 2;\n"
+        "    }\n"
+        "    suite_cfg_rc=suite_config_write_firewall_projection(\n"
+        "        &g_suite_config,NF_PS5_RUNTIME_DIR,\"nanofirewall.ini\");\n"
+        "    if(suite_cfg_rc!=SUITE_CONFIG_OK){\n"
+        "        nf_log_printf(\"[nanosuite] ERROR firewall-projection=%s exit=2\\n\",\n"
+        "                      suite_config_result_name(suite_cfg_rc));\n"
+        "        nf_ps5_lock_release(&lock_fd);\n"
+        "        nf_log_close();\n"
+        "        return 2;\n"
+        "    }\n"
+        "    g_suite_config_loaded=1;\n"
+        "    nf_log_printf(\"[nanosuite] global-config=OK firewall-mode=%s "
+        "reconcile-ms=%u dns-enabled=%u dns-profile=%s\\n\",\n"
+        "                  g_suite_config.firewall_mode,\n"
+        "                  (unsigned)g_suite_config.reconcile_ms,\n"
+        "                  (unsigned)g_suite_config.dns_enabled,\n"
+        "                  g_suite_config.dns_profile);\n\n"
+        + config_load_marker
+    )
+    text = replace_once(
+        text, config_load_marker, config_load_insert,
+        "global suite config load and Firewall projection",
+    )
+
     text = replace_once(
         text,
         "    if(nf_log_prune_traffic(NF_PS5_RUNTIME_DIR \"/network-rejected.log\",NF_PS5_RUNTIME_DIR \"/network-rejected.prev.log\")!=0)\n        puts(\"[nanofirewall] traffic-log-prune=failed\");\n",
-        "    g_suite_dns_privileged=suite_ps5_prepare_network_privileges()==0;\n    nf_log_printf(\"[nanosuite] privilege-authid=%s\\n\",\n                  g_suite_dns_privileged?\"READY\":\"FAILED_DNS_WILL_DEGRADE\");\n    if(policy.runtime.mode!=NF_MODE_OBSERVE){\n        suite_scenet_result net_rc=suite_scenet_ps5_open();\n        if(net_rc!=SUITE_SCENET_OK){\n            nf_log_printf(\"[nanosuite] ERROR shared-scenet=open-failed result=%s exit=20\\n\",\n                          suite_scenet_result_name(net_rc));\n            nf_ps5_status_remove(&app.status);\n            nf_log_close();\n            nf_ps5_lock_release(&lock_fd);\n            nf_firewall_policy_free(&policy);\n            return 20;\n        }\n        g_suite_scenet_opened=1;\n        int init_raw=0;\n        (void)suite_scenet_ps5_init_raw(&init_raw);\n        nf_log_printf(\"[nanosuite] shared-scenet=READY init-raw=0x%08x owner=SUITE\\n\",\n                      (unsigned)init_raw);\n    }\n\n    if(nf_log_prune_traffic(NF_PS5_RUNTIME_DIR \"/network-rejected.log\",NF_PS5_RUNTIME_DIR \"/network-rejected.prev.log\")!=0)\n        puts(\"[nanofirewall] traffic-log-prune=failed\");\n",
+        "    if(g_suite_config_loaded&&g_suite_config.dns_enabled)\n        g_suite_dns_privileged=suite_ps5_prepare_network_privileges()==0;\n    else\n        g_suite_dns_privileged=0;\n    nf_log_printf(\"[nanosuite] dns-authid=%s\\n\",\n                  !g_suite_config.dns_enabled?\"NOT_REQUIRED_DISABLED\":\n                  g_suite_dns_privileged?\"READY\":\"FAILED_DNS_WILL_DEGRADE\");\n    if(policy.runtime.mode!=NF_MODE_OBSERVE){\n        suite_scenet_result net_rc=suite_scenet_ps5_open();\n        if(net_rc!=SUITE_SCENET_OK){\n            nf_log_printf(\"[nanosuite] ERROR shared-scenet=open-failed result=%s exit=20\\n\",\n                          suite_scenet_result_name(net_rc));\n            nf_ps5_status_remove(&app.status);\n            nf_log_close();\n            nf_ps5_lock_release(&lock_fd);\n            nf_firewall_policy_free(&policy);\n            return 20;\n        }\n        g_suite_scenet_opened=1;\n        int init_raw=0;\n        (void)suite_scenet_ps5_init_raw(&init_raw);\n        nf_log_printf(\"[nanosuite] shared-scenet=READY init-raw=0x%08x owner=SUITE\\n\",\n                      (unsigned)init_raw);\n    }\n\n    if(nf_log_prune_traffic(NF_PS5_RUNTIME_DIR \"/network-rejected.log\",NF_PS5_RUNTIME_DIR \"/network-rejected.prev.log\")!=0)\n        puts(\"[nanofirewall] traffic-log-prune=failed\");\n",
         "shared SceNet startup",
     )
 
