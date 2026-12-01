@@ -102,12 +102,6 @@ static suite_status_result semantic_validate(const suite_status_record *r) {
            r->dns_state==SUITE_STATUS_DNS_COMPROMISED)
             return SUITE_STATUS_BAD_COMBINATION;
     }
-    if(r->global_state==SUITE_STATUS_COMPROMISED){
-        if(r->dns_state!=SUITE_STATUS_DNS_COMPROMISED&&
-           r->firewall_state==SUITE_STATUS_FIREWALL_STATE_VERIFIED&&
-           r->firewall_assurance!=SUITE_STATUS_FIREWALL_ASSURANCE_NONE)
-            return SUITE_STATUS_BAD_COMBINATION;
-    }
     if(r->dns_state==SUITE_STATUS_DNS_DISABLED&&
        (r->flags&SUITE_STATUS_FLAG_DNS_ENABLED))
         return SUITE_STATUS_BAD_COMBINATION;
