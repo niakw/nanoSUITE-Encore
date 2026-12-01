@@ -1298,6 +1298,24 @@ def main() -> None:
             "legacy resident guard must run after suite singleton but before "
             "log/config/network side effects"
         )
+    privilege_source = (
+        firewall / "src" / "nanosuite" / "suite_privilege_ps5.c"
+    ).read_text(encoding="utf-8")
+    if "kernel_get_ucred_authid" not in privilege_source:
+        fail("integrated privilege gate does not verify current AuthID")
+    if "kernel_set_ucred_authid" in privilege_source:
+        fail("integrated privilege gate must never mutate process AuthID")
+    for required in (
+        "AUTHID_NOT_PREPROVISIONED",
+        "credential-mutation=NONE",
+        "retry=RESTART_ONLY",
+        "NOT_ACQUIRED_AUTHID",
+    ):
+        if required not in runtime:
+            fail(f"verification-only AuthID diagnostic missing: {required}")
+    if "AUTHID_PREP_FAILED" in runtime:
+        fail("stale AuthID mutation-era diagnostic remains")
+
     legacy_guard_source = (
         firewall / "src" / "nanosuite" / "suite_legacy_guard.c"
     ).read_text(encoding="utf-8")
