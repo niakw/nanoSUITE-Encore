@@ -426,6 +426,11 @@ jobs:
             -Isrc -o build/test_suite_status_san \
             src/suite_status_wire.c src/suite_status_ps5.c tests/test_suite_status.c
           ASAN_OPTIONS=detect_leaks=1 ./build/test_suite_status_san
+          cc -Wall -Wextra -Werror -std=c11 -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Isrc -o build/test_suite_legacy_guard_san \
+            src/suite_legacy_guard.c tests/test_suite_legacy_guard.c
+          ASAN_OPTIONS=detect_leaks=1 ./build/test_suite_legacy_guard_san
       - name: Ensure no release claim exists yet
         run: |
           grep -q "No public release yet" README.md
