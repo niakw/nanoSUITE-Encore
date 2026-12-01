@@ -408,6 +408,12 @@ def patch_shared_scenet_backends(firewall: Path) -> None:
         "    s->net_initialized=1;ctx->opaque=s;ctx->opened=1;\n"
     )
     text = replace_once(text, old, new, "native shared acquire")
+    text = replace_once(
+        text,
+        "        if(s&&s->net_initialized&&s->net_term)(void)s->net_term();\n",
+        "        if(s&&s->net_initialized)(void)suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_NATIVE_SELECTIVE);\n",
+        "native recovery shared release",
+    )
     old = (
         "    int raw=0;if(s->net_initialized&&s->net_term)raw=s->net_term();\n"
         "    if(s->module)dlclose(s->module);free(s);\n"
