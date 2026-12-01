@@ -211,6 +211,12 @@ def audit_tree(tree: Path, expected_suite_sha: str | None = None) -> None:
             "integrated ELF does not embed the manifest Firewall source SHA "
             f"{firewall_sha}"
         )
+    bearssl_sha = manifest["bearssl_sha"]
+    if bearssl_sha.encode("ascii") not in payload_bytes:
+        fail(
+            "integrated ELF does not embed the manifest BearSSL source SHA "
+            f"{bearssl_sha}"
+        )
 
 
 def audit_docs(repo_root: Path) -> None:
