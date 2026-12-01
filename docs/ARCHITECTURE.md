@@ -28,8 +28,9 @@ runtime_main (validated Firewall orchestration, transformed)
   |     +-- qualified Sony adapter lease
   |     +-- startup HTTPS updater lease
   |
-  +-- DNS bridge
-        +-- DNS SceNet lease
+  +-- DNS supervisor
+        +-- sole DNS SceNet lease owner
+        +-- bridge start/retry/stop
         +-- DNS worker thread
         +-- dns_config
         +-- dns_policy
@@ -47,6 +48,17 @@ The owner also creates one 64 KiB SceNet pool because the validated nanoDNS 13.6
 Client leases are counted independently. This includes the startup-only Firewall HTTPS updater: it acquires a lease before its worker thread is created and releases it only after that worker has completed and been joined. If the SDK resolver stalls, the lease is intentionally retained until process exit. Final pool destruction and Term are refused while any client remains.
 
 If pool destruction or Term is ambiguous, the owner reports failure rather than clearing its state.
+
+## DNS supervisor and runtime paths
+
+The suite-level DNS supervisor is the single ownership boundary around the reusable DNS bridge. It acquires the DNS SceNet client lease before bridge start/tick, stops and destroys the bridge before releasing that lease, and retains the lease marker if release cannot be proven.
+
+Both enforcement paths use this same supervisor:
+
+- packet/IPFW + native-selective modes;
+- the `no_internet` default-route-isolation fallback used when packet filtering is not admitted.
+
+The standalone Firewall `observe` mode is deliberately not accepted by nanoSUITE strict yet, because it bypasses these integrated lifecycle and global-status contracts.
 
 ## DNS isolation from Firewall reconciliation
 
@@ -127,7 +139,9 @@ Normal order:
 9. final SceNet Term;
 10. log/lock cleanup.
 
-A failed DNS worker join or DNS lease release takes a terminal fail-closed path. It does not continue into normal Firewall teardown.
+A failed DNS worker join or DNS lease release takes a terminal fail-closed path. It does not continue into normal Firewall teardown. On the route-isolation fallback this means returning before `nf_runtime_restore()` and before releasing the qualified Sony-adapter SceNet lease.
+
+The global status publisher is shared by both runtime families. A component compromise dominates the combined state: a compromised Firewall or DNS component is always published as global `COMPROMISED`, never hidden behind a degraded state.
 
 ## Evidence boundary
 
