@@ -9,6 +9,7 @@ DNS_UPSTREAM_TEST := $(BUILD_DIR)/test_dns_upstream
 NET_OWNER_TEST := $(BUILD_DIR)/test_suite_net_owner
 DNS_CONFIG_TEST := $(BUILD_DIR)/test_dns_config
 DNS_REQUEST_TEST := $(BUILD_DIR)/test_dns_request
+DNS_ENGINE_TEST := $(BUILD_DIR)/test_dns_engine
 
 .PHONY: all test generate check-generated clean
 
@@ -38,13 +39,16 @@ $(DNS_CONFIG_TEST): src/dns_config.c src/dns_config.h src/dns_policy.c src/dns_p
 $(DNS_REQUEST_TEST): src/dns_request.c src/dns_request.h src/dns_config.c src/dns_config.h src/dns_upstream.c src/dns_upstream.h src/dns_wire.c src/dns_wire.h src/dns_policy.c src/dns_policy.h src/dns_mask.h src/generated/dns_mandatory_masks.inc tests/test_dns_request.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -Isrc -o $@ src/dns_policy.c src/dns_config.c src/dns_wire.c src/dns_upstream.c src/dns_request.c tests/test_dns_request.c
 
+$(DNS_ENGINE_TEST): src/dns_engine.c src/dns_engine.h src/dns_request.c src/dns_request.h src/dns_config.c src/dns_config.h src/dns_upstream.c src/dns_upstream.h src/dns_wire.c src/dns_wire.h src/dns_policy.c src/dns_policy.h src/dns_mask.h src/generated/dns_mandatory_masks.inc tests/test_dns_engine.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -pthread -Isrc -o $@ src/dns_policy.c src/dns_config.c src/dns_wire.c src/dns_upstream.c src/dns_request.c src/dns_engine.c tests/test_dns_engine.c
+
 generate:
 	python3 tools/generate_dns_policy.py
 
 check-generated:
 	python3 tools/generate_dns_policy.py --check
 
-test: check-generated $(LIFECYCLE_TEST) $(DNS_POLICY_TEST) $(DNS_WIRE_TEST) $(DNS_UPSTREAM_TEST) $(NET_OWNER_TEST) $(DNS_CONFIG_TEST) $(DNS_REQUEST_TEST)
+test: check-generated $(LIFECYCLE_TEST) $(DNS_POLICY_TEST) $(DNS_WIRE_TEST) $(DNS_UPSTREAM_TEST) $(NET_OWNER_TEST) $(DNS_CONFIG_TEST) $(DNS_REQUEST_TEST) $(DNS_ENGINE_TEST)
 	./$(LIFECYCLE_TEST)
 	./$(DNS_POLICY_TEST)
 	./$(DNS_WIRE_TEST)
@@ -52,6 +56,7 @@ test: check-generated $(LIFECYCLE_TEST) $(DNS_POLICY_TEST) $(DNS_WIRE_TEST) $(DN
 	./$(NET_OWNER_TEST)
 	./$(DNS_CONFIG_TEST)
 	./$(DNS_REQUEST_TEST)
+	./$(DNS_ENGINE_TEST)
 	python3 tools/check_components.py COMPONENTS.lock
 
 clean:
