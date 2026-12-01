@@ -134,7 +134,11 @@ int suite_dns_bridge_stop(suite_dns_bridge *bridge) {
     suite_component_result rc;
 
     if (!bridge) return -1;
-    if (!bridge->engine) return bridge->compromised ? -1 : 0;
+    /*
+     * Runtime compromise is historical state, not teardown proof. If no
+     * engine exists there is no DNS worker/socket state left to drain.
+     */
+    if (!bridge->engine) return 0;
 
     rc = bridge->ops.stop(bridge->ops.ctx);
     if (rc != SUITE_COMPONENT_OK) {
@@ -151,7 +155,13 @@ int suite_dns_bridge_stop(suite_dns_bridge *bridge) {
     }
 
     memset(&bridge->ops, 0, sizeof(bridge->ops));
-    return bridge->compromised ? -1 : 0;
+
+    /*
+     * Only a failed stop/join or destroy makes teardown ambiguous. A prior
+     * runtime COMPROMISED result must not retain Firewall/routes after DNS has
+     * now been proven fully stopped and destroyed.
+     */
+    return 0;
 }
 
 int suite_dns_bridge_status(
