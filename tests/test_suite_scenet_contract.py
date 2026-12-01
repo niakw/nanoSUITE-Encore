@@ -132,6 +132,15 @@ class SharedSceNetContract(unittest.TestCase):
             SOURCE,
         )
 
+    def test_shared_owner_exposes_exact_raw_lifecycle_qualification(self):
+        self.assertIn("int suite_scenet_ps5_init_raw(int *raw_out)", SOURCE)
+        self.assertIn("suite_scenet_ps5_require_term_raw(", SOURCE)
+        self.assertIn("term_expected_known", SOURCE)
+        self.assertIn("g->term_raw != g->term_expected_raw", SOURCE)
+        header = HEADER
+        self.assertIn("suite_scenet_ps5_init_raw", header)
+        self.assertIn("suite_scenet_ps5_require_term_raw", header)
+
     def test_terminal_failure_blocks_later_raw_qualification(self):
         init_raw=SOURCE.split("int suite_scenet_ps5_init_raw(",1)[1].split(
             "suite_scenet_result suite_scenet_ps5_require_term_raw(",1
