@@ -30,10 +30,14 @@ jobs:
           ! grep -R -E 'c->net_init\(\)|s->net_init\(\)|g_dump\.net_init\(\)|a->net_init\(\)' .transform-firewall/src/{route_containment_ps5.c,native_selective_route_ps5.c,sce_net_dump_ps5.c,sony_adapter.c}
           ! grep -R -E 'c->net_term\(\)|s->net_term\(\)|g_dump\.net_term\(\)|a->net_term\(\)' .transform-firewall/src/{route_containment_ps5.c,native_selective_route_ps5.c,sce_net_dump_ps5.c,sony_adapter.c}
           grep -Fq 'reason=PROFILE_FALLBACK' .transform-firewall/src/runtime_main.c
-          grep -Fq 'int suite_dns_last = suite_dns_enabled ? 1 : 0;' .transform-firewall/src/runtime_main.c
+          grep -Fq 'int suite_dns_last = suite_dns.last_result;' .transform-firewall/src/runtime_main.c
           ! grep -Fq 'int suite_dns_last = -99;' .transform-firewall/src/runtime_main.c
-          grep -Fq 'if(suite_dns_scenet_lease)dns_rc=suite_dns_bridge_tick(&suite_dns);' .transform-firewall/src/runtime_main.c
-          ! grep -Fq 'int dns_rc=suite_dns_bridge_tick(&suite_dns);' .transform-firewall/src/runtime_main.c
+          grep -Fq 'suite_dns_supervisor_start(&suite_dns)' .transform-firewall/src/runtime_main.c
+          grep -Fq 'suite_dns_supervisor_tick(&suite_dns)' .transform-firewall/src/runtime_main.c
+          grep -Fq 'suite_dns_supervisor_stop(&suite_dns)' .transform-firewall/src/runtime_main.c
+          ! grep -Fq 'suite_dns_bridge_tick(&suite_dns)' .transform-firewall/src/runtime_main.c
+          ! grep -Fq 'suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_DNS)' .transform-firewall/src/runtime_main.c
+          ! grep -Fq 'suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DNS)' .transform-firewall/src/runtime_main.c
           grep -Fq '_Static_assert(NF_STATE_VERIFIED == SUITE_STATUS_FIREWALL_STATE_VERIFIED' .transform-firewall/src/runtime_main.c
           grep -Fq '_Static_assert(NF_STATUS_POLICY_NATIVE_SELECTIVE_V1 == SUITE_STATUS_FIREWALL_ASSURANCE_NATIVE_SELECTIVE_V1' .transform-firewall/src/runtime_main.c
           python3 - <<'PY'
@@ -53,18 +57,13 @@ jobs:
           packet = runtime.split("static int run_packet_runtime(", 1)[1].split(
               "static int run_observe_runtime", 1
           )[0]
+          dns_start_call = packet.index("suite_dns_supervisor_start(&suite_dns)")
+          dns_tick_call = packet.index("suite_dns_supervisor_tick(&suite_dns)")
           dns_stop_call = packet.index(
-              "int dns_stop=suite_dns_bridge_stop(&suite_dns);"
-          )
-          dns_release_call = packet.index(
-              "suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DNS)",
-              dns_stop_call,
-          )
-          dns_lease_cleared = packet.index(
-              "suite_dns_scenet_lease=0;", dns_release_call
+              "int dns_stop=suite_dns_supervisor_stop(&suite_dns);"
           )
           normal_status_remove = packet.index(
-              "suite_status_ps5_remove(&g_suite_status)", dns_lease_cleared
+              "suite_status_ps5_remove(&g_suite_status)", dns_stop_call
           )
           native_restore = packet.index(
               "nf_native_selective_route_ps5_restore(&native_selective)",
@@ -80,9 +79,9 @@ jobs:
               "nf_packet_runtime_restore(&runtime)", ipfw_restore
           )
           nominal_order = [
+              dns_start_call,
+              dns_tick_call,
               dns_stop_call,
-              dns_release_call,
-              dns_lease_cleared,
               normal_status_remove,
               native_restore,
               route_restore,
@@ -91,8 +90,50 @@ jobs:
           ]
           if nominal_order != sorted(nominal_order):
               raise SystemExit(
-                  f"unsafe integrated nominal shutdown order: {nominal_order}"
+                  f"unsafe integrated packet lifecycle order: {nominal_order}"
               )
+
+          supervisor = Path(
+              ".transform-firewall/src/nanosuite/suite_dns_supervisor.c"
+          ).read_text()
+          ensure = supervisor.split(
+              "static int ensure_lease(", 1
+          )[1].split(
+              "void suite_dns_supervisor_init(", 1
+          )[0]
+          start = supervisor.split(
+              "int suite_dns_supervisor_start(", 1
+          )[1].split(
+              "int suite_dns_supervisor_tick(", 1
+          )[0]
+          tick = supervisor.split(
+              "int suite_dns_supervisor_tick(", 1
+          )[1].split(
+              "int suite_dns_supervisor_stop(", 1
+          )[0]
+          stop = supervisor.split(
+              "int suite_dns_supervisor_stop(", 1
+          )[1].split(
+              "int suite_dns_supervisor_status(", 1
+          )[0]
+          if "suite_scenet_ps5_client_acquire" not in supervisor:
+              raise SystemExit("DNS supervisor lost shared SceNet acquire")
+          if "ensure_lease(supervisor)" not in start or "ensure_lease(supervisor)" not in tick:
+              raise SystemExit("DNS bridge can start/tick without supervisor lease gate")
+          if start.index("ensure_lease(supervisor)") >= start.index(
+              "suite_dns_bridge_start(&supervisor->bridge)"
+          ):
+              raise SystemExit("DNS bridge starts before lease gate")
+          if tick.index("ensure_lease(supervisor)") >= tick.index(
+              "suite_dns_bridge_tick(&supervisor->bridge)"
+          ):
+              raise SystemExit("DNS bridge ticks before lease gate")
+          bridge_stop = stop.index("suite_dns_bridge_stop(&supervisor->bridge)")
+          lease_release = stop.index("supervisor->lease_ops.release", bridge_stop)
+          if bridge_stop >= lease_release:
+              raise SystemExit("DNS shared lease can release before bridge teardown")
+          if "supervisor->lease_active = 0;" not in stop[lease_release:]:
+              raise SystemExit("DNS supervisor never clears proven released lease")
 
           updater_client = "SUITE_SCENET_CLIENT_FIREWALL_UPDATE"
           updater_acquire = packet.index(
@@ -139,14 +180,11 @@ jobs:
           dns_stop_start = packet.index("if(dns_stop!=0)")
           dns_stop_exit = packet.index("_exit(NF_EXIT_SUITE_DNS_STALLED)", dns_stop_start)
           if status_remove not in packet[dns_stop_start:dns_stop_exit]:
-              raise SystemExit("DNS stop failure can leave stale global suite status")
-
-          dns_release_start = packet.index("if(dns_release!=SUITE_SCENET_OK)")
-          dns_release_exit = packet.index(
-              "_exit(NF_EXIT_SUITE_DNS_STALLED)", dns_release_start
-          )
-          if status_remove not in packet[dns_release_start:dns_release_exit]:
-              raise SystemExit("DNS lease failure can leave stale global suite status")
+              raise SystemExit("DNS supervisor failure can leave stale global suite status")
+          if "suite_dns_stop_failure_name(suite_dns.stop_failure)" not in packet[
+              dns_stop_start:dns_stop_exit
+          ]:
+              raise SystemExit("DNS supervisor shutdown failure lacks typed diagnostic")
 
           if status_remove not in stall_block:
               raise SystemExit("stalled Firewall updater can leave stale global suite status")
