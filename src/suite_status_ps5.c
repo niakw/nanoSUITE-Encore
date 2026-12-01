@@ -115,6 +115,11 @@ int suite_status_ps5_publish(
 
     fd=openat(dfd,temp,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
     if(fd<0)goto done;
+    {
+        struct stat st;
+        if(fstat(fd,&st)!=0||!S_ISREG(st.st_mode)||st.st_nlink!=1)
+            goto done;
+    }
     if(write_all(fd,wire,sizeof(wire))!=0||fsync(fd)!=0)goto done;
     if(close(fd)!=0){fd=-1;goto done;}
     fd=-1;
