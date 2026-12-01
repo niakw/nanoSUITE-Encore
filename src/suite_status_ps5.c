@@ -115,14 +115,19 @@ done:
     return rc;
 }
 
-void suite_status_ps5_remove(const suite_status_ps5_context *ctx) {
-    if(!ctx)return;
-    int dfd=open_directory(ctx);
-    if(dfd<0)return;
-    if(unlinkat(dfd,ctx->filename,0)!=0&&errno!=ENOENT){
-        (void)close(dfd);
-        return;
-    }
-    (void)fsync(dfd);
-    (void)close(dfd);
+int suite_status_ps5_remove(const suite_status_ps5_context *ctx) {
+    int dfd;
+    int rc=0;
+
+    if(!ctx)return -1;
+    dfd=open_directory(ctx);
+    if(dfd<0)return -1;
+
+    if(unlinkat(dfd,ctx->filename,0)!=0&&errno!=ENOENT)
+        rc=-1;
+    if(rc==0&&fsync(dfd)!=0)
+        rc=-1;
+    if(close(dfd)!=0&&rc==0)
+        rc=-1;
+    return rc;
 }
