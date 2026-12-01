@@ -582,14 +582,19 @@ def patch_runtime_main(firewall: Path) -> None:
         "            nf_log_printf(\"[nanosuite] shutdown: DNS teardown=%s lease=%s; firewall and shared SceNet intentionally retained\\n\",\n"
         "                          suite_dns_stop_failure_name(suite_dns.stop_failure),\n"
         "                          suite_scenet_result_name(suite_dns.last_lease_result));\n"
-        "            if(g_suite_status_ready){suite_status_ps5_remove(&g_suite_status);g_suite_status_ready=0;}\n"
+        "            (void)suite_global_status_remove_checked(\"DNS_TEARDOWN_FAILED_EXIT\");\n"
         "            nf_ps5_status_remove(&app->status);\n"
         "            nf_reject_log_close();\n"
         "            nf_log_close();\n"
         "            _exit(NF_EXIT_SUITE_DNS_STALLED);\n"
         "        }\n"
-        "        if(g_suite_status_ready){suite_status_ps5_remove(&g_suite_status);g_suite_status_ready=0;}\n"
-        "        nf_log_puts(\"[nanosuite] shutdown: updater drained, DNS worker drained, suite status removed and DNS SceNet lease released before firewall teardown\");\n"
+        "        if(suite_global_status_remove_checked(\"PACKET_PRE_FIREWALL_RESTORE\")!=0){\n"
+        "            nf_ps5_status_remove(&app->status);\n"
+        "            nf_reject_log_close();\n"
+        "            nf_log_close();\n"
+        "            _exit(NF_EXIT_SUITE_STATUS_UNSAFE);\n"
+        "        }\n"
+        "        nf_log_puts(\"[nanosuite] shutdown: updater drained, DNS worker drained, suite status removal proven and DNS SceNet lease released before firewall teardown\");\n"
         "    }\n"
     )
     text = replace_once(
@@ -775,11 +780,12 @@ def patch_runtime_main(firewall: Path) -> None:
         "            nf_log_printf(\"[nanosuite] route-fallback shutdown: DNS teardown=%s lease=%s; route firewall retained\\n\",\n"
         "                          suite_dns_stop_failure_name(route_dns.stop_failure),\n"
         "                          suite_scenet_result_name(route_dns.last_lease_result));\n"
-        "            if(g_suite_status_ready){suite_status_ps5_remove(&g_suite_status);g_suite_status_ready=0;}\n"
+        "            (void)suite_global_status_remove_checked(\"ROUTE_DNS_TEARDOWN_FAILED_EXIT\");\n"
         "            return NF_EXIT_SUITE_DNS_STALLED;\n"
         "        }\n"
-        "        if(g_suite_status_ready){suite_status_ps5_remove(&g_suite_status);g_suite_status_ready=0;}\n"
-        "        nf_log_puts(\"[nanosuite] route-fallback shutdown: DNS drained before route restore\");\n"
+        "        if(suite_global_status_remove_checked(\"ROUTE_PRE_RESTORE\")!=0)\n"
+        "            return NF_EXIT_SUITE_STATUS_UNSAFE;\n"
+        "        nf_log_puts(\"[nanosuite] route-fallback shutdown: DNS drained and public status removal proven before route restore\");\n"
         "    }\n"
         "    if(route_legacy_conflict){\n"
         "        nf_log_puts(\"[nanosuite] route-fallback legacy conflict: retaining route isolation and Sony SceNet lease; reboot/network reset required\");\n"
@@ -902,6 +908,16 @@ def patch_runtime_main(firewall: Path) -> None:
     text = replace_once(
         text,
         "    if(nf_log_prune_traffic(NF_PS5_RUNTIME_DIR \"/network-rejected.log\",NF_PS5_RUNTIME_DIR \"/network-rejected.prev.log\")!=0)\n        puts(\"[nanofirewall] traffic-log-prune=failed\");\n",
+        "    if(suite_global_status_preflight_clear(app.status.boot_sec,app.status.boot_usec)!=0){\n"
+        "        nf_log_printf(\"[nanosuite] ERROR global-status-preflight=FAILED exit=%d network-mutation=NONE\\n\",\n"
+        "                      NF_EXIT_SUITE_STATUS_UNSAFE);\n"
+        "        nf_ps5_status_remove(&app.status);\n"
+        "        nf_log_close();\n"
+        "        nf_ps5_lock_release(&lock_fd);\n"
+        "        nf_firewall_policy_free(&policy);\n"
+        "        return NF_EXIT_SUITE_STATUS_UNSAFE;\n"
+        "    }\n"
+        "    nf_log_puts(\"[nanosuite] global-status-preflight=CLEAR network-mutation=NONE\");\n"
         "    uint64_t suite_observed_authid=0;\n"
         "    suite_authid_observation suite_authid=SUITE_AUTHID_UNPROVEN;\n"
         "    if(g_suite_config_loaded&&g_suite_config.dns_enabled)\n"
@@ -917,9 +933,12 @@ def patch_runtime_main(firewall: Path) -> None:
     text = replace_once(
         text,
         "    nf_ps5_status_remove(&app.status);\n    nf_reject_log_close();\n",
-        "    if(g_suite_status_ready){suite_status_ps5_remove(&g_suite_status);g_suite_status_ready=0;}\n"
-        "    if(suite_scenet_finalize(\"NORMAL_RUNTIME_RETURN\")!=0&&\n"
+        "    if(suite_global_status_remove_checked(\"MAIN_EXIT\")!=0&&\n"
         "       exit_code!=NF_EXIT_SUITE_DNS_STALLED)\n"
+        "        exit_code=NF_EXIT_SUITE_STATUS_UNSAFE;\n"
+        "    if(suite_scenet_finalize(\"NORMAL_RUNTIME_RETURN\")!=0&&\n"
+        "       exit_code!=NF_EXIT_SUITE_DNS_STALLED&&\n"
+        "       exit_code!=NF_EXIT_SUITE_STATUS_UNSAFE)\n"
         "        exit_code=16;\n\n"
         "    nf_ps5_status_remove(&app.status);\n"
         "    nf_reject_log_close();\n",
@@ -934,7 +953,7 @@ def patch_runtime_main(firewall: Path) -> None:
         "        _exit(NF_EXIT_WORKER_STALLED);\n"
     )
     worker_exit_insert = (
-        "        if(g_suite_status_ready){suite_status_ps5_remove(&g_suite_status);g_suite_status_ready=0;}\n"
+        "        (void)suite_global_status_remove_checked(\"WORKER_STALLED_EXIT\");\n"
         "        nf_ps5_status_remove(&app->status);\n"
         "        nf_ipfw_backend_ps5_close(&backend);\n"
         "        (void)suite_scenet_finalize(\"WORKER_STALLED_EXIT\");\n"
