@@ -197,14 +197,18 @@ def patch_runtime_main(firewall: Path) -> None:
     )
     vars_insert = vars_marker + (
         "    suite_dns_bridge suite_dns;\n"
-        "    suite_dns_bridge_init(&suite_dns, SUITE_DNS_DEFAULT_PROFILE, 53u);\n"
+        "    const char *suite_dns_profile=g_suite_config_loaded?"
+        "g_suite_config.dns_profile:SUITE_DNS_DEFAULT_PROFILE;\n"
+        "    int suite_dns_enabled=g_suite_config_loaded&&g_suite_config.dns_enabled;\n"
+        "    suite_dns_bridge_init(&suite_dns,suite_dns_profile,53u);\n"
         "    int suite_dns_privileged = g_suite_dns_privileged;\n"
         "    int suite_dns_last = -99;\n"
         "    nf_log_printf(\"[nanosuite] build-commit=%s firewall-base=%s "
-        "dns-profile=%s authid=%s\\n\",\n"
-        "                  NF_SUITE_BUILD_SHA,NF_BUILD_SHA,"
-        "SUITE_DNS_DEFAULT_PROFILE,\n"
-        "                  suite_dns_privileged?\"READY\":\"FAILED\");\n"
+        "dns-profile=%s dns-enabled=%u authid=%s\\n\",\n"
+        "                  NF_SUITE_BUILD_SHA,NF_BUILD_SHA,suite_dns_profile,\n"
+        "                  (unsigned)suite_dns_enabled,\n"
+        "                  !suite_dns_enabled?\"NOT_REQUIRED\":"
+        "suite_dns_privileged?\"READY\":\"FAILED\");\n"
     )
     text = replace_once(text, vars_marker, vars_insert, "suite runtime variables")
 
@@ -213,7 +217,7 @@ def patch_runtime_main(firewall: Path) -> None:
         "sequence++,status_assurance);\n"
     )
     start_block = (
-        "    if(g_running&&result==NF_PACKET_RUNTIME_OK){\n"
+        "    if(g_running&&result==NF_PACKET_RUNTIME_OK&&suite_dns_enabled){\n"
         "        int dns_rc=suite_dns_privileged?"
         "suite_dns_bridge_start(&suite_dns):1;\n"
         "        suite_dns_last=dns_rc;\n"
@@ -235,6 +239,8 @@ def patch_runtime_main(firewall: Path) -> None:
         "                          suite_dns_privileged?"
         "\"DNS_START_NOT_VERIFIED\":\"AUTHID_PREP_FAILED\");\n"
         "        }\n"
+        "    }else if(g_running&&result==NF_PACKET_RUNTIME_OK&&!suite_dns_enabled){\n"
+        "        nf_log_puts(\"[nanosuite] dns=DISABLED_CONFIG firewall=VERIFIED\");\n"
         "    }\n\n"
         + start_marker
     )
@@ -252,7 +258,7 @@ def patch_runtime_main(firewall: Path) -> None:
         "        sleep_ms(policy->runtime.reconcile_ms);\n"
         "        if (!g_running)\n"
         "            break;\n\n"
-        "        if(result==NF_PACKET_RUNTIME_OK&&suite_dns_privileged){\n"
+        "        if(result==NF_PACKET_RUNTIME_OK&&suite_dns_enabled&&suite_dns_privileged){\n"
         "            int dns_rc=suite_dns_bridge_tick(&suite_dns);\n"
         "            if(dns_rc!=suite_dns_last){\n"
         "                nf_log_printf(\"[nanosuite] dns-runtime=%s "
