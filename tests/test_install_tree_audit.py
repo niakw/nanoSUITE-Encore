@@ -33,26 +33,11 @@ class InstallTreeAuditTests(unittest.TestCase):
             + b"\0" * 8192
         )
 
-        (suite / "nanosuite.ini").write_text(
-            "[suite]\n"
-            "mode=strict\n"
-            "[firewall]\n"
-            "mode=allow_internet_except\n"
-            "reconcile_ms=250\n"
-            "debug=0\n"
-            "[dns]\n"
-            "enabled=1\n"
-            "profile=/data/nanosuite/nanodns4096.ini\n",
-            encoding="utf-8",
+        (suite / "nanosuite.ini").write_bytes(
+            (ROOT / "nanosuite.ini.example").read_bytes()
         )
-        (suite / "nanodns4096.ini").write_text(
-            "# Installed path: /data/nanosuite/nanodns4096.ini\n"
-            "[general]\n"
-            "log=/data/nanosuite/nanosuite.log\n"
-            "bind=127.0.0.1\n"
-            "[upstream]\n"
-            "server=76.76.2.0\n",
-            encoding="utf-8",
+        (suite / "nanodns4096.ini").write_bytes(
+            (ROOT / "policy/nanodns4096.ini").read_bytes()
         )
 
         manifest = {
@@ -133,6 +118,29 @@ class InstallTreeAuditTests(unittest.TestCase):
             result = self.run_audit(tree)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("/data/nanodns", result.stdout)
+
+    def test_root_config_drift_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tree = self.make_tree(Path(td))
+            root_ini = tree / "data/nanosuite/nanosuite.ini"
+            root_ini.write_text(
+                root_ini.read_text(encoding="utf-8").replace(
+                    "debug=0", "debug=1", 1
+                ),
+                encoding="utf-8",
+            )
+            result = self.run_audit(tree)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("nanosuite.ini differs from the canonical", result.stdout)
+
+    def test_dns_profile_drift_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tree = self.make_tree(Path(td))
+            profile = tree / "data/nanosuite/nanodns4096.ini"
+            profile.write_bytes(profile.read_bytes() + b"\n# drift\n")
+            result = self.run_audit(tree)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("nanodns4096.ini differs from the canonical", result.stdout)
 
     def test_second_payload_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as td:
