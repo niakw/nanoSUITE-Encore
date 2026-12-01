@@ -194,14 +194,17 @@ suite_scenet_result suite_scenet_ps5_client_release(
 }
 
 int suite_scenet_ps5_init_raw(int *raw_out) {
-    if (!g_net.opened || !raw_out) return -1;
+    if (!g_net.opened || !raw_out ||
+        g_net.close_failure != SUITE_SCENET_OK)
+        return -1;
     *raw_out = g_net.init_raw;
     return 0;
 }
 
 suite_scenet_result suite_scenet_ps5_require_term_raw(
     int32_t expected_raw) {
-    if (!g_net.opened) return SUITE_SCENET_BAD_STATE;
+    if (!g_net.opened || g_net.close_failure != SUITE_SCENET_OK)
+        return SUITE_SCENET_BAD_STATE;
 
     if (g_net.term_expected_known &&
         g_net.term_expected_raw != expected_raw)
