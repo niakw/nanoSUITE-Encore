@@ -102,12 +102,37 @@ static suite_status_result semantic_validate(const suite_status_record *r) {
            r->dns_state==SUITE_STATUS_DNS_COMPROMISED)
             return SUITE_STATUS_BAD_COMBINATION;
     }
-    if(r->dns_state==SUITE_STATUS_DNS_DISABLED&&
-       (r->flags&SUITE_STATUS_FLAG_DNS_ENABLED))
+    if(r->flags&~SUITE_STATUS_FLAG_KNOWN_MASK)
         return SUITE_STATUS_BAD_COMBINATION;
-    if(r->dns_state!=SUITE_STATUS_DNS_DISABLED&&
-       !(r->flags&SUITE_STATUS_FLAG_DNS_ENABLED))
-        return SUITE_STATUS_BAD_COMBINATION;
+
+    {
+        const uint32_t runtime_flags =
+            SUITE_STATUS_FLAG_DNS_WORKER |
+            SUITE_STATUS_FLAG_DNS_IPV4 |
+            SUITE_STATUS_FLAG_DNS_IPV6 |
+            SUITE_STATUS_FLAG_DNS_CONFIG_FALLBACK;
+
+        if(r->dns_state==SUITE_STATUS_DNS_DISABLED){
+            if(r->flags&(SUITE_STATUS_FLAG_DNS_ENABLED|runtime_flags))
+                return SUITE_STATUS_BAD_COMBINATION;
+        }else if(!(r->flags&SUITE_STATUS_FLAG_DNS_ENABLED)){
+            return SUITE_STATUS_BAD_COMBINATION;
+        }
+
+        if((r->flags&runtime_flags)&&
+           !(r->flags&SUITE_STATUS_FLAG_DNS_ENABLED))
+            return SUITE_STATUS_BAD_COMBINATION;
+    }
+
+    if(r->dns_state==SUITE_STATUS_DNS_VERIFIED){
+        if((r->flags&(SUITE_STATUS_FLAG_DNS_WORKER|
+                      SUITE_STATUS_FLAG_DNS_IPV4)) !=
+           (SUITE_STATUS_FLAG_DNS_WORKER|SUITE_STATUS_FLAG_DNS_IPV4))
+            return SUITE_STATUS_BAD_COMBINATION;
+        if(r->flags&SUITE_STATUS_FLAG_DNS_CONFIG_FALLBACK)
+            return SUITE_STATUS_BAD_COMBINATION;
+    }
+
     if((r->flags&SUITE_STATUS_FLAG_DNS_CONFIG_FALLBACK)&&
        r->dns_state!=SUITE_STATUS_DNS_DEGRADED)
         return SUITE_STATUS_BAD_COMBINATION;
