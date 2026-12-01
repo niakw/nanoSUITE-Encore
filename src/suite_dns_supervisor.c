@@ -111,7 +111,19 @@ int suite_dns_supervisor_stop(suite_dns_supervisor *supervisor) {
 
     supervisor->stop_failure = SUITE_DNS_STOP_NONE;
     if (suite_dns_bridge_stop(&supervisor->bridge) != 0) {
+        supervisor->compromised = 1;
         supervisor->stop_failure = SUITE_DNS_STOP_BRIDGE_FAILED;
+        supervisor->last_result = -1;
+        return -1;
+    }
+
+    /*
+     * Once ownership/teardown became ambiguous, do not attempt to self-heal
+     * by mutating the shared lease graph again. Preserve the last proven
+     * native state for the outer fail-closed shutdown path.
+     */
+    if (supervisor->compromised) {
+        supervisor->stop_failure = SUITE_DNS_STOP_LEASE_FAILED;
         supervisor->last_result = -1;
         return -1;
     }
@@ -126,12 +138,6 @@ int suite_dns_supervisor_stop(suite_dns_supervisor *supervisor) {
             return -1;
         }
         supervisor->lease_active = 0;
-    }
-
-    if (supervisor->compromised) {
-        supervisor->stop_failure = SUITE_DNS_STOP_LEASE_FAILED;
-        supervisor->last_result = -1;
-        return -1;
     }
 
     supervisor->last_result = supervisor->enabled ? 1 : 0;
