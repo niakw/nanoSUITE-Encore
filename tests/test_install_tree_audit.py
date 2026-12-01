@@ -1,3 +1,4 @@
+import hashlib
 import json
 import subprocess
 import sys
@@ -40,6 +41,12 @@ class InstallTreeAuditTests(unittest.TestCase):
             (ROOT / "policy/nanodns4096.ini").read_bytes()
         )
 
+        lock = json.loads((ROOT / "COMPONENTS.lock").read_text(encoding="utf-8"))
+        lock_semantic = json.dumps(
+            lock, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+        lock_sha256 = hashlib.sha256(lock_semantic).hexdigest()
+
         manifest = {
             "schema": 2,
             "suite_source_sha": "1" * 40,
@@ -54,6 +61,7 @@ class InstallTreeAuditTests(unittest.TestCase):
             "ps5_sdk_sha":
                 "4122b714c7e7a9449d403812b9d640bf7a55af3f",
             "bearssl_sha": "7bea48e5e850ab4cafbe68d3765cdaba13a86d6f",
+            "components_lock_sha256": lock_sha256,
             "integration": "single-elf-shared-scenet-dns-worker-suite-status-v2",
             "runtime_root": "/data/nanosuite",
             "public_status": "/data/nanosuite/status.bin",
@@ -233,6 +241,17 @@ class InstallTreeAuditTests(unittest.TestCase):
             result = self.run_audit(tree)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("dns_integration_source_sha", result.stdout)
+
+    def test_manifest_component_lock_digest_must_match_repo_lock(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tree = self.make_tree(Path(td))
+            manifest_path = tree / "data/nanosuite/build-manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["components_lock_sha256"] = "f" * 64
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            result = self.run_audit(tree)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("components_lock_sha256", result.stdout)
 
 
 if __name__ == "__main__":
