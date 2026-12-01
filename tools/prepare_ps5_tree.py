@@ -552,6 +552,25 @@ def patch_runtime_main(firewall: Path) -> None:
         "Firewall updater runtime-complete lease release",
     )
 
+    worker_stall_old = (
+        "    if(update.running&&!wait_worker_done(&update.done)) {\n"
+        "        puts(\"[nanofirewall] shutdown: worker deadline exceeded\");\n"
+    )
+    worker_stall_new = (
+        "    if(update.running&&!wait_worker_done(&update.done)) {\n"
+        "        puts(\"[nanofirewall] shutdown: worker deadline exceeded\");\n"
+        "        if(suite_global_status_remove_checked(\"WORKER_STALLED_PRE_RESTORE\")!=0){\n"
+        "            nf_ps5_status_remove(&app->status);\n"
+        "            nf_reject_log_close();\n"
+        "            nf_log_close();\n"
+        "            _exit(NF_EXIT_SUITE_STATUS_UNSAFE);\n"
+        "        }\n"
+    )
+    text = replace_once(
+        text, worker_stall_old, worker_stall_new,
+        "worker-stalled public status pre-restore gate",
+    )
+
     update_shutdown_old = (
         "    if(update.running)pthread_join(update.thread,NULL);\n"
         "    free(update.bytes);\n"
