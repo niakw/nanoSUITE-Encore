@@ -33,7 +33,9 @@ The repository currently has:
 - one singleton runtime;
 - one shared `sceNetInit` / `sceNetTerm` lifecycle;
 - one shared **64 KiB SceNet socket pool**, matching nanoDNS 13.60 requirements;
-- explicit SceNet client leases for Firewall backends, the startup update worker and the DNS worker;
+- explicit SceNet client leases for Firewall backends, the startup update worker and the DNS supervisor;
+- one DNS supervisor that owns bridge start/retry/stop plus the DNS SceNet lease;
+- the same DNS supervisor on the packet path and the `no_internet` route-isolation fallback;
 - a dedicated DNS worker so upstream DNS latency cannot stall Firewall reconciliation;
 - one global `nanosuite.ini`;
 - a generated Firewall config projection under the suite runtime tree;
@@ -42,6 +44,8 @@ The repository currently has:
 - one public global suite status contract at `/data/nanosuite/status.bin`;
 - one main log pair at `/data/nanosuite/nanosuite.log` and `nanosuite.prev.log`;
 - a single installation ZIP produced by CI.
+
+nanoSUITE strict currently admits the enforcement modes `allow_internet_except`, `block_internet_except`, `no_internet` and `rules`. The standalone Firewall `observe` mode is intentionally rejected by nanoSUITE until it has the same integrated DNS/global-status lifecycle.
 
 The transformed Firewall source is also run through the parent nanoFIREWALL Python contract suite. Only the two standalone assertions that literally require backend-local SceNet Init/Term are translated to the equivalent shared-lease assertions; every other parent assertion runs unchanged.
 
@@ -69,11 +73,14 @@ The transformed Firewall source is also run through the parent nanoFIREWALL Pyth
                               │
           ┌───────────────────┴───────────────────┐
           │                                       │
- nanoFIREWALL runtime                       DNS worker
- IPFW + native routes                  UDP :53 + upstreams
- route containment                     1,719 mandatory masks
- split transport                       reply/alias validation
- recovery/reconciliation               bounded failover
+ nanoFIREWALL runtime                    DNS supervisor
+ IPFW + native routes                 lease + bridge lifecycle
+ route containment                            │
+ split transport                         DNS worker
+ recovery/reconciliation            UDP :53 + upstreams
+          │                        1,719 mandatory masks
+          │                        reply/alias validation
+          │                           bounded failover
           │                                       │
           └───────────────────┬───────────────────┘
                               │
@@ -90,8 +97,8 @@ The transformed Firewall source is also run through the parent nanoFIREWALL Pyth
 6. prepare required privilege context;
 7. initialize the single shared SceNet owner and socket pool;
 8. admit and verify Firewall;
-9. acquire the DNS SceNet lease;
-10. start and verify DNS;
+9. start the DNS supervisor, which acquires the DNS SceNet lease;
+10. start and verify the DNS worker;
 11. publish the global suite status;
 12. enter Firewall reconciliation + DNS worker operation.
 
@@ -113,7 +120,7 @@ DNS worker stop/drain
   -> one final sceNetTerm
 ```
 
-If DNS worker teardown or its SceNet lease release is not proven, nanoSUITE **does not proceed with normal Firewall restoration or SceNet termination**. The process exits with the fail-closed kernel state intentionally retained for next-start recovery.
+If DNS worker teardown or its SceNet lease release is not proven, nanoSUITE **does not proceed with normal Firewall restoration or SceNet termination**. This applies to both the packet runtime and the `no_internet` route-isolation fallback. The fail-closed network state and any unresolved SceNet ownership are intentionally retained for process-exit/recovery instead of being silently reopened.
 
 ## Filesystem layout
 
