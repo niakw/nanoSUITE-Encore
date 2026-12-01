@@ -145,17 +145,31 @@ class SharedSceNetContract(unittest.TestCase):
         self.assertIn("suite_scenet_ps5_init_raw", header)
         self.assertIn("suite_scenet_ps5_require_term_raw", header)
 
-    def test_exact_init_is_checked_before_pool_creation(self):
+    def test_exact_init_is_checked_after_owner_claim_before_pool_creation(self):
         opened=SOURCE.split("static suite_scenet_result open_internal(",1)[1].split(
             "suite_scenet_result suite_scenet_ps5_open(void)",1
         )[0]
         owner_init=SOURCE.split("static int owner_init(",1)[1].split(
             "static int owner_term(",1
         )[0]
-        self.assertIn("g->init_raw != g->init_expected_raw", owner_init)
+        self.assertNotIn("init_expected_raw", owner_init)
         acquire=opened.index("suite_net_acquire(&g_net.owner)")
-        pool_create=opened.index('g_net.pool_create("nanosuite", SUITE_SCENET_POOL_BYTES, 0)')
-        self.assertLess(acquire,pool_create)
+        exact_check=opened.index(
+            "if (exact_lifecycle && g_net.init_raw != expected_init_raw)"
+        )
+        rollback=opened.index("suite_net_release(&g_net.owner)", exact_check)
+        pool_create=opened.index(
+            'g_net.pool_create("nanosuite", SUITE_SCENET_POOL_BYTES, 0)'
+        )
+        self.assertLess(acquire,exact_check)
+        self.assertLess(exact_check,rollback)
+        self.assertLess(rollback,pool_create)
+        mismatch=opened[exact_check:pool_create]
+        self.assertIn("return SUITE_SCENET_INIT_FAILED", mismatch)
+        self.assertIn(
+            "g_net.close_failure = SUITE_SCENET_TERM_FAILED",
+            mismatch,
+        )
         self.assertIn("suite_scenet_ps5_open_exact(", HEADER)
 
     def test_terminal_failure_blocks_later_raw_qualification(self):
