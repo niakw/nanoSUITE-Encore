@@ -394,6 +394,7 @@ int suite_dns_config_load_file(
 
     if (fstat(fd, &st) != 0 ||
         !S_ISREG(st.st_mode) ||
+        st.st_nlink != 1 ||
         st.st_size < 0 ||
         (uintmax_t)st.st_size > SUITE_DNS_MAX_CONFIG_BYTES) {
         int saved = errno ? errno : EINVAL;
@@ -402,27 +403,54 @@ int suite_dns_config_load_file(
         return -1;
     }
 
-    buffer = malloc((size_t)st.st_size + 1);
+    size_t expected = (size_t)st.st_size;
+    buffer = malloc(expected + 1);
     if (!buffer) {
         (void)close(fd);
         return -1;
     }
 
-    while (total < (size_t)st.st_size) {
-        ssize_t n = read(fd, buffer + total, (size_t)st.st_size - total);
+    while (total < expected) {
+        ssize_t n = read(fd, buffer + total, expected - total);
         if (n < 0) {
             if (errno == EINTR) continue;
+            int saved = errno;
             free(buffer);
             (void)close(fd);
+            errno = saved;
             return -1;
         }
-        if (n == 0) break;
+        if (n == 0) {
+            free(buffer);
+            (void)close(fd);
+            errno = EIO;
+            return -1;
+        }
         total += (size_t)n;
     }
-    (void)close(fd);
-    buffer[total] = '\0';
 
-    rc = suite_dns_config_parse_text(cfg, buffer, total);
+    /* Reject a file that grew after fstat() instead of parsing a prefix. */
+    {
+        char extra;
+        ssize_t tail;
+        do {
+            tail = read(fd, &extra, 1);
+        } while (tail < 0 && errno == EINTR);
+
+        int saved = tail < 0 ? errno : 0;
+        if (close(fd) != 0 && tail == 0) {
+            tail = -1;
+            saved = errno;
+        }
+        if (tail != 0) {
+            free(buffer);
+            errno = saved ? saved : EFBIG;
+            return -1;
+        }
+    }
+
+    buffer[expected] = '\0';
+    rc = suite_dns_config_parse_text(cfg, buffer, expected);
     free(buffer);
     return rc;
 }
