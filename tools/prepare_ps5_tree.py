@@ -905,10 +905,72 @@ def patch_shared_scenet_backends(firewall: Path) -> None:
         "    g_dump.net_initialized=1;\n"
     )
     text = replace_once(text, old, new, "dump shared acquire")
-    text = text.replace(
-        "(void)g_dump.net_term();dlclose(g_dump.module);reset_state();return -1;",
-        "(void)suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DUMP);"
-        "dlclose(g_dump.module);reset_state();return -1;",
+    text = replace_once(
+        text,
+        "static nf_sce_dump_state g_dump={.dump_id=-1};\n",
+        "static nf_sce_dump_state g_dump={.dump_id=-1};\n"
+        "static int g_dump_shared_scenet_compromised=0;\n",
+        "dump shared compromise latch",
+    )
+    text = replace_once(
+        text,
+        "int nf_sce_net_dump_start(void) {\n"
+        "    if(g_dump.active)return 0;\n",
+        "int nf_sce_net_dump_start(void) {\n"
+        "    if(g_dump_shared_scenet_compromised)return -2;\n"
+        "    if(g_dump.active)return 0;\n",
+        "dump compromised start gate",
+    )
+    text = replace_once(
+        text,
+        "        (void)g_dump.net_term();dlclose(g_dump.module);reset_state();return -1;\n",
+        "        suite_scenet_result shared=suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DUMP);\n"
+        "        if(shared!=SUITE_SCENET_OK){\n"
+        "            g_dump_shared_scenet_compromised=1;\n"
+        "            nf_log_printf(\"[nanosuite] SCE_NET_DUMP_PROBE cleanup=COMPROMISED stage=DUMP_CREATE release=%s ownership=RETAINED\\n\",\n"
+        "                          suite_scenet_result_name(shared));\n"
+        "            return -2;\n"
+        "        }\n"
+        "        g_dump.net_initialized=0;dlclose(g_dump.module);reset_state();return -1;\n",
+        "dump create failure shared cleanup",
+    )
+    text = replace_once(
+        text,
+        "        (void)g_dump.dump_destroy(g_dump.dump_id);\n"
+        "        (void)g_dump.net_term();dlclose(g_dump.module);reset_state();return -1;\n",
+        "        int destroy_raw=g_dump.dump_destroy(g_dump.dump_id);\n"
+        "        if(destroy_raw!=0){\n"
+        "            g_dump_shared_scenet_compromised=1;\n"
+        "            nf_log_printf(\"[nanosuite] SCE_NET_DUMP_PROBE cleanup=COMPROMISED stage=BUFFER_ALLOC dump-destroy-raw=0x%08x ownership=RETAINED\\n\",\n"
+        "                          (unsigned)destroy_raw);\n"
+        "            return -2;\n"
+        "        }\n"
+        "        g_dump.dump_id=-1;\n"
+        "        suite_scenet_result shared=suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DUMP);\n"
+        "        if(shared!=SUITE_SCENET_OK){\n"
+        "            g_dump_shared_scenet_compromised=1;\n"
+        "            nf_log_printf(\"[nanosuite] SCE_NET_DUMP_PROBE cleanup=COMPROMISED stage=BUFFER_ALLOC release=%s ownership=RETAINED\\n\",\n"
+        "                          suite_scenet_result_name(shared));\n"
+        "            return -2;\n"
+        "        }\n"
+        "        g_dump.net_initialized=0;dlclose(g_dump.module);reset_state();return -1;\n",
+        "dump allocation failure shared cleanup",
+    )
+    text = replace_once(
+        text,
+        "    if(g_dump.dump_id>=0&&g_dump.dump_destroy) {\n"
+        "        int raw=g_dump.dump_destroy(g_dump.dump_id);\n"
+        "        nf_log_printf(\"[nanofirewall] SCE_NET_DUMP_PROBE shutdown=sceNetDumpDestroy raw=0x%08x\\n\",(unsigned)raw);\n"
+        "    }\n"
+        "    free(g_dump.buffer);g_dump.buffer=NULL;\n",
+        "    if(g_dump.dump_id>=0&&g_dump.dump_destroy) {\n"
+        "        int raw=g_dump.dump_destroy(g_dump.dump_id);\n"
+        "        nf_log_printf(\"[nanofirewall] SCE_NET_DUMP_PROBE shutdown=sceNetDumpDestroy raw=0x%08x\\n\",(unsigned)raw);\n"
+        "        if(raw!=0){g_dump_shared_scenet_compromised=1;return;}\n"
+        "        g_dump.dump_id=-1;\n"
+        "    }\n"
+        "    free(g_dump.buffer);g_dump.buffer=NULL;\n",
+        "dump destroy fail-closed",
     )
     old = (
         "    if(g_dump.net_initialized&&g_dump.net_term) {\n"
@@ -921,10 +983,28 @@ def patch_shared_scenet_backends(firewall: Path) -> None:
         "        suite_scenet_result shared=suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DUMP);\n"
         "        nf_log_printf(\"[nanosuite] SCE_NET_DUMP_PROBE shutdown=shared-scenet-release result=%s\\n\",\n"
         "                      suite_scenet_result_name(shared));\n"
+        "        if(shared!=SUITE_SCENET_OK){g_dump_shared_scenet_compromised=1;return;}\n"
+        "        g_dump.net_initialized=0;\n"
         "    }\n"
     )
     text = replace_once(text, old, new, "dump shared release")
+    text += (
+        "\nint nf_sce_net_dump_shared_scenet_compromised(void){\n"
+        "    return g_dump_shared_scenet_compromised;\n"
+        "}\n"
+    )
     dump.write_text(text, encoding="utf-8")
+
+    dump_header = firewall / "src" / "sce_net_dump_ps5.h"
+    text = dump_header.read_text(encoding="utf-8")
+    text = replace_once(
+        text,
+        "void nf_sce_net_dump_stop(void);\n",
+        "void nf_sce_net_dump_stop(void);\n"
+        "int nf_sce_net_dump_shared_scenet_compromised(void);\n",
+        "dump shared compromise query declaration",
+    )
+    dump_header.write_text(text, encoding="utf-8")
 
     sony = firewall / "src" / "sony_adapter.c"
     text = sony.read_text(encoding="utf-8")
