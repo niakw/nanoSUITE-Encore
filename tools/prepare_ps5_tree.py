@@ -1454,6 +1454,8 @@ def main() -> None:
         fail(f"firewall HEAD must be {FIREWALL_SHA}")
     require_clean_tracked_tree(suite, "nanoSUITE")
     require_clean_tracked_tree(firewall, "pinned nanoFIREWALL")
+    if not (suite / "COMPONENTS.lock").is_file():
+        fail("suite root missing COMPONENTS.lock")
     validate_component_lock(suite)
     bearssl_script = firewall / "tools" / "build_bearssl.sh"
     if not bearssl_script.is_file():
@@ -1464,9 +1466,6 @@ def main() -> None:
             "pinned Firewall BearSSL ref does not match manifest provenance "
             f"{BEARSSL_SHA}"
         )
-    if not (suite / "COMPONENTS.lock").is_file():
-        fail("suite root missing COMPONENTS.lock")
-
     copy_suite_sources(suite, firewall)
     patch_runtime_paths(firewall)
     patch_makefile(firewall)
