@@ -62,6 +62,22 @@ static uint32_t client_total(void) {
     return total;
 }
 
+static int base_owner_consistent(void) {
+    uint64_t expected = 1u;
+
+    if (!g_net.opened || !g_net.base_lease ||
+        !g_net.owner.initialized || g_net.owner.term_failed)
+        return 0;
+
+    for (unsigned i = 0; i < SUITE_SCENET_CLIENT_COUNT; ++i) {
+        expected += g_net.client_leases[i];
+        if (expected > UINT32_MAX)
+            return 0;
+    }
+
+    return g_net.owner.leases == (uint32_t)expected;
+}
+
 suite_scenet_result suite_scenet_ps5_open(void) {
     suite_net_result rc;
 
@@ -119,6 +135,14 @@ suite_scenet_result suite_scenet_ps5_client_acquire(
         client < 0 || client >= SUITE_SCENET_CLIENT_COUNT)
         return SUITE_SCENET_BAD_STATE;
 
+    /*
+     * Refuse before touching suite_net_owner if its aggregate count no longer
+     * proves the base lease plus every client lease. This guarantees a client
+     * call cannot accidentally become sceNetInit owner.
+     */
+    if (!base_owner_consistent())
+        return SUITE_SCENET_BAD_STATE;
+
     if (g_net.client_leases[client] == UINT32_MAX)
         return SUITE_SCENET_BAD_STATE;
 
@@ -142,6 +166,14 @@ suite_scenet_result suite_scenet_ps5_client_release(
     if (!g_net.opened ||
         client < 0 || client >= SUITE_SCENET_CLIENT_COUNT ||
         g_net.client_leases[client] == 0)
+        return SUITE_SCENET_BAD_STATE;
+
+    /*
+     * Validate aggregate ownership before decrementing anything. If counts
+     * diverged, preserve the native context rather than risk a client release
+     * becoming the final sceNetTerm.
+     */
+    if (!base_owner_consistent())
         return SUITE_SCENET_BAD_STATE;
 
     rc = suite_net_release(&g_net.owner);
@@ -181,6 +213,13 @@ suite_scenet_result suite_scenet_ps5_close(int *term_raw_out) {
 
     if (term_raw_out) *term_raw_out = 0;
     if (!g_net.opened || !g_net.base_lease)
+        return SUITE_SCENET_BAD_STATE;
+
+    /*
+     * Never destroy the shared pool from a state whose aggregate owner count
+     * no longer matches the base lease plus all component leases.
+     */
+    if (!base_owner_consistent())
         return SUITE_SCENET_BAD_STATE;
 
     /*
