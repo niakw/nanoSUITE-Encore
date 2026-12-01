@@ -1453,6 +1453,8 @@ def main() -> None:
     )[1].split(
         "static void suite_firewall_status_projection(", 1
     )[0]
+    if "nf_ipfw_qualification_allows_runtime" in global_status_function or "13,60" in global_status_function:
+        fail("global status must consume already-qualified assurance, not re-qualify a hardcoded firmware")
     for required in (
         "SUITE_STATUS_FLAG_DNS_WORKER",
         "SUITE_STATUS_FLAG_DNS_IPV4",
