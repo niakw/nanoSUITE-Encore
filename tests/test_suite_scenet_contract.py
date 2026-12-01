@@ -116,5 +116,32 @@ class SharedSceNetContract(unittest.TestCase):
         self.assertIn("return SUITE_SCENET_DEFERRED",deferred)
         self.assertNotIn("close_failure =",deferred)
 
+    def test_client_total_cannot_wrap(self):
+        self.assertIn("static uint64_t client_total(void)", SOURCE)
+        self.assertIn(
+            "total += (uint64_t)g_net.client_leases[i]",
+            SOURCE,
+        )
+        self.assertIn(
+            "return total > UINT32_MAX ? UINT32_MAX : (uint32_t)total;",
+            SOURCE,
+        )
+
+    def test_terminal_failure_blocks_later_raw_qualification(self):
+        init_raw=SOURCE.split("int suite_scenet_ps5_init_raw(",1)[1].split(
+            "suite_scenet_result suite_scenet_ps5_require_term_raw(",1
+        )[0]
+        require=SOURCE.split(
+            "suite_scenet_result suite_scenet_ps5_require_term_raw(",1
+        )[1].split("suite_scenet_result suite_scenet_ps5_close(",1)[0]
+        self.assertIn(
+            "g_net.close_failure != SUITE_SCENET_OK",
+            init_raw,
+        )
+        self.assertIn(
+            "g_net.close_failure != SUITE_SCENET_OK",
+            require,
+        )
+
 if __name__=="__main__":
     unittest.main()
