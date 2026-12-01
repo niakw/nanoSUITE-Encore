@@ -160,6 +160,14 @@ def patch_runtime_main(firewall: Path) -> None:
 
     text = replace_once(
         text,
+        "#define NF_EXIT_WORKER_STALLED 18\n",
+        "#define NF_EXIT_WORKER_STALLED 18\n"
+        "#define NF_EXIT_SUITE_DNS_STALLED 21\n",
+        "suite DNS stalled exit code",
+    )
+
+    text = replace_once(
+        text,
         "static atomic_int worker_stop = ATOMIC_VAR_INIT(0);\n",
         "static atomic_int worker_stop = ATOMIC_VAR_INIT(0);\n"
         "static int g_suite_dns_privileged = 0;\n"
@@ -202,6 +210,7 @@ def patch_runtime_main(firewall: Path) -> None:
         "    int suite_dns_enabled=g_suite_config_loaded&&g_suite_config.dns_enabled;\n"
         "    suite_dns_bridge_init(&suite_dns,suite_dns_profile,53u);\n"
         "    int suite_dns_privileged = g_suite_dns_privileged;\n"
+        "    int suite_dns_scenet_lease = 0;\n"
         "    int suite_dns_last = -99;\n"
         "    nf_log_printf(\"[nanosuite] build-commit=%s firewall-base=%s "
         "dns-profile=%s dns-enabled=%u authid=%s\\n\",\n"
@@ -218,26 +227,35 @@ def patch_runtime_main(firewall: Path) -> None:
     )
     start_block = (
         "    if(g_running&&result==NF_PACKET_RUNTIME_OK&&suite_dns_enabled){\n"
-        "        int dns_rc=suite_dns_privileged?"
-        "suite_dns_bridge_start(&suite_dns):1;\n"
+        "        int dns_rc=1;\n"
+        "        if(suite_dns_privileged){\n"
+        "            suite_scenet_result dns_lease_rc=SUITE_SCENET_OK;\n"
+        "            if(!suite_dns_scenet_lease){\n"
+        "                dns_lease_rc=suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_DNS);\n"
+        "                if(dns_lease_rc==SUITE_SCENET_OK)suite_dns_scenet_lease=1;\n"
+        "            }\n"
+        "            if(suite_dns_scenet_lease)dns_rc=suite_dns_bridge_start(&suite_dns);\n"
+        "            else nf_log_printf(\"[nanosuite] dns=DEGRADED reason=SCENET_LEASE_%s firewall=RETAINED\\n\",\n"
+        "                               suite_scenet_result_name(dns_lease_rc));\n"
+        "        }\n"
         "        suite_dns_last=dns_rc;\n"
         "        if(dns_rc==0){\n"
         "            suite_dns_status dns_status={0};\n"
         "            if(suite_dns_bridge_status(&suite_dns,&dns_status)==0)\n"
         "                nf_log_printf(\"[nanosuite] dns=VERIFIED "
         "ipv4-port=%u ipv6=%u mandatory=%zu dynamic=%zu "
-        "deduplicated=%zu worker=%u\\n\",\n"
+        "deduplicated=%zu worker=%u scenet-lease=%u\\n\",\n"
         "                    (unsigned)dns_status.bound_port4,"
         "(unsigned)dns_status.ipv6_listener_active,\n"
         "                    dns_status.mandatory_rule_count,"
         "dns_status.dynamic_rule_count,\n"
         "                    dns_status.mandatory_duplicates_skipped,"
-        "(unsigned)dns_status.worker_alive);\n"
-        "        }else{\n"
-        "            nf_log_printf(\"[nanosuite] dns=DEGRADED "
-        "reason=%s firewall=RETAINED retry=ENABLED\\n\",\n"
-        "                          suite_dns_privileged?"
-        "\"DNS_START_NOT_VERIFIED\":\"AUTHID_PREP_FAILED\");\n"
+        "(unsigned)dns_status.worker_alive,\n"
+        "                    (unsigned)suite_dns_scenet_lease);\n"
+        "        }else if(!suite_dns_privileged){\n"
+        "            nf_log_puts(\"[nanosuite] dns=DEGRADED reason=AUTHID_PREP_FAILED firewall=RETAINED retry=ENABLED\");\n"
+        "        }else if(suite_dns_scenet_lease){\n"
+        "            nf_log_puts(\"[nanosuite] dns=DEGRADED reason=DNS_START_NOT_VERIFIED firewall=RETAINED retry=ENABLED\");\n"
         "        }\n"
         "    }else if(g_running&&result==NF_PACKET_RUNTIME_OK&&!suite_dns_enabled){\n"
         "        nf_log_puts(\"[nanosuite] dns=DISABLED_CONFIG firewall=VERIFIED\");\n"
@@ -280,13 +298,25 @@ def patch_runtime_main(firewall: Path) -> None:
         "    {\n"
         "        int dns_stop=suite_dns_bridge_stop(&suite_dns);\n"
         "        if(dns_stop!=0){\n"
-        "            nf_log_puts(\"[nanosuite] shutdown: DNS worker "
-        "teardown COMPROMISED; retaining fail-closed firewall state\");\n"
-        "            result=NF_PACKET_RUNTIME_COMPROMISED;\n"
-        "        }else{\n"
-        "            nf_log_puts(\"[nanosuite] shutdown: DNS worker "
-        "drained before firewall teardown\");\n"
+        "            nf_log_puts(\"[nanosuite] shutdown: DNS worker teardown COMPROMISED; firewall and shared SceNet intentionally retained\");\n"
+        "            nf_ps5_status_remove(&app->status);\n"
+        "            nf_reject_log_close();\n"
+        "            nf_log_close();\n"
+        "            _exit(NF_EXIT_SUITE_DNS_STALLED);\n"
         "        }\n"
+        "        if(suite_dns_scenet_lease){\n"
+        "            suite_scenet_result dns_release=suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DNS);\n"
+        "            if(dns_release!=SUITE_SCENET_OK){\n"
+        "                nf_log_printf(\"[nanosuite] shutdown: DNS shared-scenet lease release=%s; firewall retained\\n\",\n"
+        "                              suite_scenet_result_name(dns_release));\n"
+        "                nf_ps5_status_remove(&app->status);\n"
+        "                nf_reject_log_close();\n"
+        "                nf_log_close();\n"
+        "                _exit(NF_EXIT_SUITE_DNS_STALLED);\n"
+        "            }\n"
+        "            suite_dns_scenet_lease=0;\n"
+        "        }\n"
+        "        nf_log_puts(\"[nanosuite] shutdown: DNS worker drained and SceNet lease released before firewall teardown\");\n"
         "    }\n\n"
         + stop_marker
     )
@@ -630,6 +660,19 @@ def main() -> None:
         fail("DNS start injection count mismatch")
     if runtime.count("suite_dns_bridge_stop(&suite_dns)") != 1:
         fail("DNS stop injection count mismatch")
+    if runtime.count("SUITE_SCENET_CLIENT_DNS") < 2:
+        fail("DNS must acquire and release an explicit shared SceNet lease")
+    dns_stop_at = runtime.index("suite_dns_bridge_stop(&suite_dns)")
+    dns_release_at = runtime.index(
+        "suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DNS)",
+        dns_stop_at,
+    )
+    route_restore_at = runtime.index(
+        "nf_native_selective_route_ps5_restore(&native_selective)",
+        runtime.index("shutdown: update worker drained"),
+    )
+    if not (dns_stop_at < dns_release_at < route_restore_at):
+        fail("DNS stop/release must precede selective route restoration")
     if runtime.index("suite_dns_bridge_stop(&suite_dns)") > runtime.index(
         "nf_native_selective_route_ps5_restore(&native_selective)",
         runtime.index("shutdown: update worker drained"),
