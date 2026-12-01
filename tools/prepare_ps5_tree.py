@@ -290,6 +290,7 @@ def patch_runtime_main(firewall: Path) -> None:
         "    suite_dns_bridge_init(&suite_dns,suite_dns_profile,53u);\n"
         "    int suite_dns_privileged = g_suite_dns_privileged;\n"
         "    int suite_dns_scenet_lease = 0;\n"
+        "    int suite_update_scenet_lease = 0;\n"
         "    int suite_dns_last = -99;\n"
         "    nf_log_printf(\"[nanosuite] build-commit=%s firewall-base=%s "
         "dns-profile=%s dns-enabled=%u authid=%s\\n\",\n"
@@ -358,6 +359,46 @@ def patch_runtime_main(firewall: Path) -> None:
           "                                     suite_dns_enabled,suite_dns_last,&suite_dns);\n"
     )
     text = replace_once(text, start_marker, start_block, "DNS startup injection")
+
+    update_start_old = (
+        "    /* Exactly one startup attempt, only after the local plan is active and verified. */\n"
+        "    if(g_running&&result==NF_PACKET_RUNTIME_OK&&policy->domain_database_loaded&&nf_db_mode_supported(policy->runtime.mode)) {\n"
+        "        if(nf_https_ready(&update.https)&&pthread_create(&update.thread,NULL,update_worker,&update)==0) {\n"
+        "            update.running=1;\n"
+        "            puts(\\\"[nanofirewall] github-update=startup-check-once\\\");\n"
+        "        } else puts(\\\"[nanofirewall] github-update=unavailable-local-retained\\\");\n"
+        "    }\n"
+    )
+    update_start_new = (
+        "    /* Exactly one startup attempt, only after the local plan is active and verified. */\n"
+        "    if(g_running&&result==NF_PACKET_RUNTIME_OK&&policy->domain_database_loaded&&nf_db_mode_supported(policy->runtime.mode)) {\n"
+        "        suite_scenet_result update_lease_rc=SUITE_SCENET_UNAVAILABLE;\n"
+        "        if(nf_https_ready(&update.https)){\n"
+        "            update_lease_rc=suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_FIREWALL_UPDATE);\n"
+        "            if(update_lease_rc==SUITE_SCENET_OK){\n"
+        "                suite_update_scenet_lease=1;\n"
+        "                if(pthread_create(&update.thread,NULL,update_worker,&update)==0){\n"
+        "                    update.running=1;\n"
+        "                    puts(\\\"[nanofirewall] github-update=startup-check-once\\\");\n"
+        "                    nf_log_puts(\\\"[nanosuite] updater-scenet-lease=ACQUIRED\\\");\n"
+        "                }else{\n"
+        "                    suite_scenet_result release_rc=suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_FIREWALL_UPDATE);\n"
+        "                    if(release_rc==SUITE_SCENET_OK)suite_update_scenet_lease=0;\n"
+        "                    else result=NF_PACKET_RUNTIME_COMPROMISED;\n"
+        "                    puts(\\\"[nanofirewall] github-update=unavailable-local-retained\\\");\n"
+        "                }\n"
+        "            }else{\n"
+        "                nf_log_printf(\\\"[nanosuite] updater-scenet-lease=REFUSED result=%s; update skipped\\\\n\\\",\n"
+        "                              suite_scenet_result_name(update_lease_rc));\n"
+        "                puts(\\\"[nanofirewall] github-update=unavailable-local-retained\\\");\n"
+        "            }\n"
+        "        }else puts(\\\"[nanofirewall] github-update=unavailable-local-retained\\\");\n"
+        "    }\n"
+    )
+    text = replace_once(
+        text, update_start_old, update_start_new,
+        "Firewall updater shared SceNet lease",
+    )
 
     loop_marker = (
         "    while (g_running) {\n"
