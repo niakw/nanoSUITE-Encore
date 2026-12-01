@@ -376,8 +376,8 @@ def patch_shared_scenet_backends(firewall: Path) -> None:
     text = replace_once(text, old, new, "route shared release")
     text = replace_once(
         text,
-        '    nf_log_printf("[nanofirewall] route-containment close term-raw=0x%08x residual=0\\n",(unsigned)term_raw);\\n',
-        '    nf_log_puts("[nanosuite] route-containment close shared-scenet=LEASE_RELEASED residual=0");\\n',
+        '    nf_log_printf("[nanofirewall] route-containment close term-raw=0x%08x residual=0\\n",(unsigned)term_raw);\n',
+        '    nf_log_puts("[nanosuite] route-containment close shared-scenet=LEASE_RELEASED residual=0");\n',
         "route shared close log",
     )
     route.write_text(text, encoding="utf-8")
@@ -424,8 +424,8 @@ def patch_shared_scenet_backends(firewall: Path) -> None:
     text = replace_once(text, old, new, "native shared release")
     text = replace_once(
         text,
-        '    nf_log_printf("[nanofirewall] native-selective close=COMPLETE term-raw=0x%08x\\n",(unsigned)raw);\\n',
-        '    nf_log_puts("[nanosuite] native-selective close=COMPLETE shared-scenet=LEASE_RELEASED");\\n',
+        '    nf_log_printf("[nanofirewall] native-selective close=COMPLETE term-raw=0x%08x\\n",(unsigned)raw);\n',
+        '    nf_log_puts("[nanosuite] native-selective close=COMPLETE shared-scenet=LEASE_RELEASED");\n',
         "native shared close log",
     )
     native.write_text(text, encoding="utf-8")
