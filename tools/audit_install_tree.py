@@ -109,6 +109,20 @@ def audit_tree(tree: Path, expected_suite_sha: str | None = None) -> None:
     if payload.stat().st_size < 4096:
         fail("integrated ELF is implausibly small")
 
+    payload_bytes = payload.read_bytes()
+    for required in (
+        b"[nanosuite] build-commit=",
+        b"/data/nanosuite/nanodns4096.ini",
+        b"/data/nanosuite/status.bin",
+        b"/data/nanosuite/nanosuite.log",
+        b"/data/nanosuite/nanosuite.lock",
+    ):
+        if required not in payload_bytes:
+            fail(
+                "integrated ELF missing required runtime identity/path: "
+                f"{required!r}"
+            )
+
     root_text = read_text(root_ini)
     assert_contains(root_text, "[suite]", "nanosuite.ini")
     assert_contains(root_text, "[firewall]", "nanosuite.ini")
@@ -185,6 +199,18 @@ def audit_tree(tree: Path, expected_suite_sha: str | None = None) -> None:
                 "build-manifest.json: suite_source_sha does not match "
                 f"candidate commit {expected_suite_sha}"
             )
+        if expected_suite_sha.encode("ascii") not in payload_bytes:
+            fail(
+                "integrated ELF does not embed the expected nanoSUITE "
+                f"candidate SHA {expected_suite_sha}"
+            )
+
+    firewall_sha = manifest["firewall_integration_source_sha"]
+    if firewall_sha.encode("ascii") not in payload_bytes:
+        fail(
+            "integrated ELF does not embed the manifest Firewall source SHA "
+            f"{firewall_sha}"
+        )
 
 
 def audit_docs(repo_root: Path) -> None:
