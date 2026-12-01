@@ -28,7 +28,7 @@ int suite_status_ps5_publish(
     const suite_status_ps5_context *ctx,
     const suite_status_record *record);
 
-void suite_status_ps5_remove(const suite_status_ps5_context *ctx);
+int suite_status_ps5_remove(const suite_status_ps5_context *ctx);
 
 #ifdef __cplusplus
 }
