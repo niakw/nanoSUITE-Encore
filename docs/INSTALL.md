@@ -18,6 +18,8 @@ Expected files include:
 
 Do not run standalone nanoFIREWALL or standalone nanoDNS at the same time as nanoSUITE. The integrated payload is intended to own both functions.
 
+nanoSUITE now checks the parent kernel record locks before opening its log or touching network state. An actually locked standalone resident — or a legacy lock whose state cannot be safely proven — refuses startup with exit code `22`. A stale **unlocked** lock file is accepted and does not need to be manually deleted.
+
 Supported strict-suite Firewall modes for this candidate are `allow_internet_except`, `block_internet_except`, `no_internet` and `rules`. Do not select `observe`: nanoSUITE rejects it until that diagnostic mode has the same integrated DNS/global-status lifecycle.
 
 ## Console DNS settings
@@ -59,19 +61,21 @@ Do not publish private network identifiers or account information.
 Use a single candidate build for the sequence.
 
 1. Launch nanoSUITE manually.
-2. Confirm one resident and no standalone nanoDNS/nanoFIREWALL resident.
-3. Confirm log reports shared SceNet ready.
-4. Confirm DNS reports verified with the expected mandatory count.
-5. Confirm the global status is present and combined state is correct.
-6. Verify a mandatory protected A name returns `0.0.0.0`.
-7. Verify a permitted name resolves through upstream DNS.
-8. Verify the Firewall target is blocked through the native selective packet-effect path.
-9. Keep the resident active long enough to observe reconciliation.
-10. Stop normally.
-11. Confirm the Firewall update worker drains/releases its SceNet lease first, then DNS drains/releases its lease, all before Firewall restoration.
-12. Exercise `no_internet`; if the route-isolation fallback is selected, confirm the log reports the route-fallback DNS supervisor and that DNS drains before route restoration.
-13. Cold start and verify normal network state is restored before relaunch.
-14. Relaunch the same candidate and verify no stale ownership failure.
+2. With no standalone parent resident active, confirm nanoSUITE starts normally even if an old unlocked legacy lock file remains.
+3. Start either standalone parent deliberately, then confirm nanoSUITE refuses with exit `22` before creating/rotating its log or changing network state; stop the standalone before continuing.
+4. Confirm one nanoSUITE resident and no standalone nanoDNS/nanoFIREWALL resident.
+5. Confirm log reports shared SceNet ready.
+6. Confirm DNS reports verified with the expected mandatory count.
+7. Confirm the global status is present and combined state is correct.
+8. Verify a mandatory protected A name returns `0.0.0.0`.
+9. Verify a permitted name resolves through upstream DNS.
+10. Verify the Firewall target is blocked through the native selective packet-effect path.
+11. Keep the resident active long enough to observe reconciliation.
+12. Stop normally.
+13. Confirm the Firewall update worker drains/releases its SceNet lease first, then DNS drains/releases its lease, all before Firewall restoration.
+14. Exercise `no_internet`; if the route-isolation fallback is selected, confirm the log reports the route-fallback DNS supervisor and that DNS drains before route restoration.
+15. Cold start and verify normal network state is restored before relaunch.
+16. Relaunch the same candidate and verify no stale ownership failure.
 
 ## Shutdown warning
 
