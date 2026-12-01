@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <time.h>
 #include <unistd.h>
 
 static void write_u16(unsigned char *p, unsigned short value) {
@@ -97,7 +98,8 @@ int main(void) {
     for (int i = 0; i < 20; ++i) {
         assert(suite_dns_engine_get_status(engine, &status) == 0);
         if (status.local_responses >= 1) break;
-        usleep(10000);
+        struct timespec ts = {.tv_sec=0,.tv_nsec=10000000L};
+        (void)nanosleep(&ts, NULL);
     }
     assert(status.queries >= 1);
     assert(status.local_responses >= 1);
