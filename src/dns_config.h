@@ -14,6 +14,8 @@ extern "C" {
 #define SUITE_DNS_MAX_DOMAIN 256u
 #define SUITE_DNS_MAX_CONFIG_BYTES (4u * 1024u * 1024u)
 #define SUITE_DNS_DEFAULT_TIMEOUT_MS 1500
+#define SUITE_DNS_MIN_TIMEOUT_MS 50
+#define SUITE_DNS_MAX_TIMEOUT_MS 2000
 
 typedef struct {
     struct in_addr addr;
