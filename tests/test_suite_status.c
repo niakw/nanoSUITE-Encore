@@ -17,8 +17,8 @@ static suite_status_record verified_record(void) {
     r.boot_usec=456;
     r.writer_pid=42;
     r.global_state=SUITE_STATUS_VERIFIED;
-    r.firewall_state=3;
-    r.firewall_assurance=3;
+    r.firewall_state=SUITE_STATUS_FIREWALL_STATE_VERIFIED;
+    r.firewall_assurance=SUITE_STATUS_FIREWALL_ASSURANCE_NATIVE_SELECTIVE_V1;
     r.dns_state=SUITE_STATUS_DNS_VERIFIED;
     r.monotonic_ms=1000;
     r.sequence=1;
@@ -38,8 +38,8 @@ static void test_wire_roundtrip(void) {
     assert(suite_status_encode(&in,wire)==SUITE_STATUS_OK);
     assert(suite_status_decode(wire,sizeof(wire),&out)==SUITE_STATUS_OK);
     assert(out.global_state==SUITE_STATUS_VERIFIED);
-    assert(out.firewall_state==3);
-    assert(out.firewall_assurance==3);
+    assert(out.firewall_state==SUITE_STATUS_FIREWALL_STATE_VERIFIED);
+    assert(out.firewall_assurance==SUITE_STATUS_FIREWALL_ASSURANCE_NATIVE_SELECTIVE_V1);
     assert(out.dns_state==SUITE_STATUS_DNS_VERIFIED);
     assert(out.dns_queries==10);
     assert(out.dns_local_responses==7);
