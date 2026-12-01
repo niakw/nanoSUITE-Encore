@@ -391,6 +391,9 @@ jobs:
           set -euo pipefail
           python3 -m unittest discover -s .transform-firewall/tests -p 'test_*.py' -v
 
+      - name: Run nanoSUITE Python contracts
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+
       - name: Run install-tree audit contracts
         run: python3 tests/test_install_tree_audit.py -v
 
