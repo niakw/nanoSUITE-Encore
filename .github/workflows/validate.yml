@@ -198,6 +198,10 @@ jobs:
           )
           if shutdown_join >= shutdown_release:
               raise SystemExit("shutdown releases updater SceNet before join")
+          if shutdown_release >= dns_stop_call:
+              raise SystemExit(
+                  "clean shutdown must drain/release Firewall updater before DNS"
+              )
 
           status_remove = "suite_status_ps5_remove(&g_suite_status)"
           dns_stop_start = packet.index("if(dns_stop!=0)")
