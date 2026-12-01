@@ -51,19 +51,45 @@ jobs:
           packet = runtime.split("static int run_packet_runtime(", 1)[1].split(
               "static int run_observe_runtime", 1
           )[0]
-          shutdown = packet.split("suite_dns_bridge_stop(&suite_dns)", 1)[1]
-          expected = [
+          dns_stop_call = packet.index(
+              "int dns_stop=suite_dns_bridge_stop(&suite_dns);"
+          )
+          dns_release_call = packet.index(
               "suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DNS)",
-              "suite_status_ps5_remove(&g_suite_status)",
+              dns_stop_call,
+          )
+          dns_lease_cleared = packet.index(
+              "suite_dns_scenet_lease=0;", dns_release_call
+          )
+          normal_status_remove = packet.index(
+              "suite_status_ps5_remove(&g_suite_status)", dns_lease_cleared
+          )
+          native_restore = packet.index(
               "nf_native_selective_route_ps5_restore(&native_selective)",
-              "nf_route_containment_ps5_restore(&route_guard)",
-              "nf_ipfw_backend_ps5_deactivate(&backend)",
-              "nf_packet_runtime_restore(&runtime)",
+              normal_status_remove,
+          )
+          route_restore = packet.index(
+              "nf_route_containment_ps5_restore(&route_guard)", native_restore
+          )
+          ipfw_restore = packet.index(
+              "nf_ipfw_backend_ps5_deactivate(&backend)", route_restore
+          )
+          packet_restore = packet.index(
+              "nf_packet_runtime_restore(&runtime)", ipfw_restore
+          )
+          nominal_order = [
+              dns_stop_call,
+              dns_release_call,
+              dns_lease_cleared,
+              normal_status_remove,
+              native_restore,
+              route_restore,
+              ipfw_restore,
+              packet_restore,
           ]
-          positions = [shutdown.index(item) for item in expected]
-          if positions != sorted(positions):
+          if nominal_order != sorted(nominal_order):
               raise SystemExit(
-                  f"unsafe integrated shutdown order: {list(zip(expected, positions))}"
+                  f"unsafe integrated nominal shutdown order: {nominal_order}"
               )
 
           updater_client = "SUITE_SCENET_CLIENT_FIREWALL_UPDATE"
