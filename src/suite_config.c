@@ -58,15 +58,22 @@ static int valid_interface(const char *name) {
 
 static int valid_profile(const char *path) {
     static const char prefix[] = "/data/nanosuite/";
+    const char *name;
     size_t n;
 
     if (!path) return 0;
     n = strlen(path);
     if (!n || n > SUITE_CONFIG_PROFILE_MAX) return 0;
     if (strncmp(path, prefix, sizeof(prefix) - 1u) != 0) return 0;
-    if (strstr(path, "/../") || strstr(path, "/./")) return 0;
-    if (n >= 3 && !strcmp(path + n - 3, "/..")) return 0;
-    if (n >= 2 && !strcmp(path + n - 2, "/.")) return 0;
+
+    /*
+     * Keep the configurable profile as a direct child of /data/nanosuite.
+     * O_NOFOLLOW protects the final file; forbidding nested components also
+     * prevents an intermediate symlink from escaping the suite runtime root.
+     */
+    name = path + sizeof(prefix) - 1u;
+    if (!*name || strchr(name, '/') != NULL) return 0;
+    if (!strcmp(name, ".") || !strcmp(name, "..")) return 0;
     return 1;
 }
 
