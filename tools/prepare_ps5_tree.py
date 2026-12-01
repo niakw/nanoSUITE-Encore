@@ -1516,6 +1516,9 @@ def main() -> None:
     for forbidden in ("sceNetInit", "sceNetTerm", "sigaction(", "resident.lock"):
         if forbidden in engine:
             fail(f"DNS engine unexpectedly owns process/network lifecycle: {forbidden}")
+    if "(void)pthread_mutex_destroy" in engine or \
+       "if (pthread_mutex_destroy(&(*engine)->listener_lock) != 0)" not in engine:
+        fail("DNS engine listener mutex teardown result is not fail-closed")
 
     print("prepared nanoSUITE PS5 integration tree")
     print("firewall:", FIREWALL_SHA)
