@@ -365,7 +365,6 @@ def patch_shared_scenet_backends(firewall: Path) -> None:
         "    if(c->module)dlclose(c->module);\n"
     )
     new = (
-        "    int term_raw=0;\n"
         "    if(c->net_initialized&&\n"
         "       suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_ROUTE_GUARD)!=SUITE_SCENET_OK){\n"
         "        nf_log_puts(\"[nanosuite] route-containment shared-scenet release=FAILED\");\n"
@@ -375,10 +374,11 @@ def patch_shared_scenet_backends(firewall: Path) -> None:
         "    if(c->module)dlclose(c->module);\n"
     )
     text = replace_once(text, old, new, "route shared release")
-    text = text.replace(
-        "route-containment close term-raw=0x%08x residual=0",
-        "route-containment close shared-scenet=LEASE_RELEASED residual=0",
-        1,
+    text = replace_once(
+        text,
+        '    nf_log_printf("[nanofirewall] route-containment close term-raw=0x%08x residual=0\\n",(unsigned)term_raw);\\n',
+        '    nf_log_puts("[nanosuite] route-containment close shared-scenet=LEASE_RELEASED residual=0");\\n',
+        "route shared close log",
     )
     route.write_text(text, encoding="utf-8")
 
@@ -413,7 +413,6 @@ def patch_shared_scenet_backends(firewall: Path) -> None:
         "    if(s->module)dlclose(s->module);free(s);\n"
     )
     new = (
-        "    int raw=0;\n"
         "    if(s->net_initialized&&\n"
         "       suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_NATIVE_SELECTIVE)!=SUITE_SCENET_OK){\n"
         "        nf_log_puts(\"[nanosuite] native-selective shared-scenet release=FAILED\");\n"
@@ -423,10 +422,11 @@ def patch_shared_scenet_backends(firewall: Path) -> None:
         "    if(s->module)dlclose(s->module);free(s);\n"
     )
     text = replace_once(text, old, new, "native shared release")
-    text = text.replace(
-        "native-selective close=COMPLETE term-raw=0x%08x",
-        "native-selective close=COMPLETE shared-scenet=LEASE_RELEASED",
-        1,
+    text = replace_once(
+        text,
+        '    nf_log_printf("[nanofirewall] native-selective close=COMPLETE term-raw=0x%08x\\n",(unsigned)raw);\\n',
+        '    nf_log_puts("[nanosuite] native-selective close=COMPLETE shared-scenet=LEASE_RELEASED");\\n',
+        "native shared close log",
     )
     native.write_text(text, encoding="utf-8")
 
