@@ -112,6 +112,23 @@ static void test_semantic_guards(void) {
     assert(suite_status_encode(&r,wire)==SUITE_STATUS_OK);
     assert(suite_status_decode(wire,sizeof(wire),&r)==SUITE_STATUS_OK);
     assert(r.flags&SUITE_STATUS_FLAG_DNS_CONFIG_FALLBACK);
+
+    r=verified_record();
+    r.flags|=0x80000000u;
+    assert(suite_status_encode(&r,wire)==SUITE_STATUS_BAD_COMBINATION);
+
+    r=verified_record();
+    r.flags&=~SUITE_STATUS_FLAG_DNS_WORKER;
+    assert(suite_status_encode(&r,wire)==SUITE_STATUS_BAD_COMBINATION);
+
+    r=verified_record();
+    r.flags&=~SUITE_STATUS_FLAG_DNS_IPV4;
+    assert(suite_status_encode(&r,wire)==SUITE_STATUS_BAD_COMBINATION);
+
+    r=verified_record();
+    r.dns_state=SUITE_STATUS_DNS_DISABLED;
+    r.flags=SUITE_STATUS_FLAG_DNS_WORKER;
+    assert(suite_status_encode(&r,wire)==SUITE_STATUS_BAD_COMBINATION);
 }
 
 static void test_atomic_file_publication(void) {
