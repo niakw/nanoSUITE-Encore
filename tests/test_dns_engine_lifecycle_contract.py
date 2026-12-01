@@ -4,6 +4,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "src" / "dns_engine.c").read_text(encoding="utf-8")
+CONFIG = (ROOT / "src" / "dns_config.c").read_text(encoding="utf-8")
+CONFIG_H = (ROOT / "src" / "dns_config.h").read_text(encoding="utf-8")
 
 
 class DnsEngineLifecycleContract(unittest.TestCase):
@@ -51,6 +53,17 @@ class DnsEngineLifecycleContract(unittest.TestCase):
             "if (pthread_mutex_destroy(&(*engine)->listener_lock) != 0)",
             destroy,
         )
+
+    def test_integrated_dns_never_owns_a_second_log_file(self):
+        self.assertNotIn("log_path", CONFIG_H)
+        log_key = CONFIG.split('if (!strcasecmp(key, "log")) {', 1)[1].split(
+            '} else if (!strcasecmp(key, "debug")) {', 1
+        )[0]
+        self.assertIn("never opens a second file", log_key)
+        self.assertNotIn("open(", log_key)
+        self.assertNotIn("fopen(", log_key)
+        self.assertNotIn("freopen(", SOURCE)
+        self.assertNotIn("fopen(", SOURCE)
 
 
 if __name__ == "__main__":
