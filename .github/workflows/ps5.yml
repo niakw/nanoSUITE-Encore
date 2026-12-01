@@ -73,6 +73,9 @@ jobs:
           grep -Fq 'suite_dns_supervisor_stop(&route_dns)' firewall/src/runtime_main.c
           grep -Fq 'supervisor->lease_ops.acquire(SUITE_SCENET_CLIENT_DNS)' firewall/src/nanosuite/suite_dns_supervisor.c
           grep -Fq 'supervisor->lease_ops.release(SUITE_SCENET_CLIENT_DNS)' firewall/src/nanosuite/suite_dns_supervisor.c
+          ! grep -R -Fq 'privileged' firewall/src/nanosuite/suite_dns_supervisor.c firewall/src/nanosuite/suite_dns_supervisor.h
+          grep -Fq 'suite_dns_enabled,NULL' firewall/src/runtime_main.c
+          grep -Fq 'route_dns_enabled,NULL' firewall/src/runtime_main.c
           ! grep -Fq 'suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_DNS)' firewall/src/runtime_main.c
           ! grep -Fq 'suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DNS)' firewall/src/runtime_main.c
           ! grep -Eq 'sceNetInit|sceNetTerm|resident\.lock|sigaction\(' firewall/src/nanosuite/dns_engine.c
