@@ -11,7 +11,8 @@ mode=strict
 
 [firewall]
 # Valid values:
-# allow_internet_except | block_internet_except | no_internet | observe | rules
+# allow_internet_except | block_internet_except | no_internet | rules
+# observe is intentionally not admitted by nanoSUITE strict mode yet.
 mode=allow_internet_except
 reconcile_ms=250
 debug=0
