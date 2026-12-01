@@ -445,6 +445,7 @@ def patch_runtime_main(firewall: Path) -> None:
         "            nf_log_printf(\"[nanosuite] dns=COMPROMISED reason=SCENET_LEASE_%s firewall=RETAIN_FAIL_CLOSED retry=DISABLED\\n\",\n"
         "                          suite_scenet_result_name(suite_dns.last_lease_result));\n"
         "            result=NF_PACKET_RUNTIME_COMPROMISED;\n"
+        "            g_running=0;\n"
         "        }else if(dns_rc<0){\n"
         "            nf_log_puts(\"[nanosuite] dns=COMPROMISED reason=DNS_COMPONENT firewall=RETAINED retry=DISABLED\");\n"
         "        }else{\n"
