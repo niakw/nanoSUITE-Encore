@@ -21,6 +21,7 @@ This is defense in depth, not an absolute universal protection guarantee.
 - One DNS supervisor owns the DNS SceNet lease and is the only layer allowed to start/tick/stop the DNS bridge.
 - A refused DNS SceNet client lease or ambiguous DNS teardown/release is latched as `COMPROMISED` for the process; nanoSUITE does not self-heal that ownership ambiguity in-place.
 - DNS profile/transport degradation remains retryable, but a DNS SceNet ownership compromise is not: packet/route progression stops and existing enforcement/recovery state is retained fail-closed.
+- With integrated DNS enabled, startup preserves the validated parent lifecycle ABI exactly: `sceNetInit` must report raw `0`, and the one final shared `sceNetTerm` is constrained to raw `0`. Any other raw result is unqualified and rejected before Firewall runtime admission.
 - Final pool destruction and SceNet Term are forbidden while any client lease remains.
 - A failed shared-pool destruction, final SceNet Term, or aggregate-owner consistency check is terminal for the process and is never retried in-place.
 - Fail-closed terminal exits that intentionally retain SceNet/route/status state keep `nanosuite.lock` held until `_exit`; the singleton is never released into a still-live process with ambiguous native ownership.
