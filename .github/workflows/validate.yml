@@ -99,6 +99,12 @@ jobs:
               raise SystemExit("component compromise does not dominate global status")
 
           main = runtime.split("int main(void) {", 1)[1]
+          if (
+              '[nanosuite] build-commit=%s firewall-base=%s startup-path=COMMON'
+              not in main
+              or "NF_SUITE_BUILD_SHA,NF_BUILD_SHA" not in main
+          ):
+              raise SystemExit("common startup path lacks suite build provenance")
           suite_lock = main.index("nf_ps5_lock_acquire(NF_PS5_LOCK_PATH")
           legacy_guard = main.index("suite_legacy_residents_probe(&legacy_path)")
           log_open = main.index("nf_log_open(")
