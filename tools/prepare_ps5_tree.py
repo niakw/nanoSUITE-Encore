@@ -1375,7 +1375,9 @@ def patch_shared_scenet_backends(firewall: Path) -> None:
     text = replace_once(
         text,
         '#include "sony_adapter.h"\n',
-        '#include "sony_adapter.h"\n#include "nanosuite/suite_scenet_ps5.h"\n',
+        '#include "sony_adapter.h"\n'
+        '#include "runtime_log.h"\n'
+        '#include "nanosuite/suite_scenet_ps5.h"\n',
         "sony shared include",
     )
     old = (
@@ -1833,6 +1835,12 @@ def main() -> None:
     ):
         if required not in runtime:
             fail(f"packet runtime dump compromise propagation missing: {required}")
+
+    sony_generated = (
+        firewall / "src" / "sony_adapter.c"
+    ).read_text(encoding="utf-8")
+    if '#include "runtime_log.h"' not in sony_generated:
+        fail("sony adapter uses suite diagnostics without runtime_log declaration")
 
     native_generated = (
         firewall / "src" / "native_selective_route_ps5.c"
