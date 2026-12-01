@@ -365,6 +365,8 @@ def patch_runtime_main(firewall: Path) -> None:
         "                              dns_rc==0?\"VERIFIED\":"
         "dns_rc>0?\"DEGRADED_RETRYING\":\"COMPROMISED\");\n"
         "                suite_dns_last=dns_rc;\n"
+        "                (void)suite_publish_global_status(result,&runtime,status_assurance,\n"
+        "                                                 suite_dns_enabled,suite_dns_last,&suite_dns);\n"
         "            }\n"
         "        }\n\n"
         "        if (result==NF_PACKET_RUNTIME_OK) {\n"
