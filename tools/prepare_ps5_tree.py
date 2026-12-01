@@ -7,6 +7,7 @@ import argparse
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 FIREWALL_SHA = "f46893df0efabc1d93ce98b373a76e7d85f320cd"
@@ -83,6 +84,32 @@ def git_head(path: Path) -> str:
     return subprocess.check_output(
         ["git", "-C", str(path), "rev-parse", "HEAD"], text=True
     ).strip()
+
+
+def require_clean_tracked_tree(path: Path, label: str) -> None:
+    for args in (
+        ["git", "-C", str(path), "diff", "--quiet", "--"],
+        ["git", "-C", str(path), "diff", "--cached", "--quiet", "--"],
+    ):
+        rc = subprocess.run(args, check=False).returncode
+        if rc != 0:
+            fail(
+                f"{label} has tracked modifications; refusing to stamp "
+                "a clean commit SHA onto dirty source"
+            )
+
+
+def validate_component_lock(suite: Path) -> None:
+    checker = suite / "tools" / "check_components.py"
+    if not checker.is_file():
+        fail("suite root missing tools/check_components.py")
+    rc = subprocess.run(
+        [sys.executable, str(checker), str(suite / "COMPONENTS.lock")],
+        cwd=suite,
+        check=False,
+    ).returncode
+    if rc != 0:
+        fail("COMPONENTS.lock failed canonical validation")
 
 
 def copy_suite_sources(suite: Path, firewall: Path) -> None:
@@ -1412,6 +1439,9 @@ def main() -> None:
 
     if git_head(firewall) != FIREWALL_SHA:
         fail(f"firewall HEAD must be {FIREWALL_SHA}")
+    require_clean_tracked_tree(suite, "nanoSUITE")
+    require_clean_tracked_tree(firewall, "pinned nanoFIREWALL")
+    validate_component_lock(suite)
     bearssl_script = firewall / "tools" / "build_bearssl.sh"
     if not bearssl_script.is_file():
         fail("pinned Firewall tree missing tools/build_bearssl.sh")
