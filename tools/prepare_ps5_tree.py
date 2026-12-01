@@ -129,7 +129,8 @@ def patch_makefile(firewall: Path) -> None:
         text,
         "BUILD_SHA := $(shell git rev-parse HEAD)\n",
         "BUILD_SHA := $(shell git rev-parse HEAD)\n"
-        "SUITE_BUILD_SHA ?= unknown\n",
+        "SUITE_BUILD_SHA ?= unknown\n"
+        f"BEARSSL_BUILD_SHA ?= {BEARSSL_SHA}\n",
         "suite build sha",
     )
 
@@ -148,6 +149,7 @@ def patch_makefile(firewall: Path) -> None:
         "-DNF_BUILD_SHA='\"$(BUILD_SHA)\"' -DNF_IPFW_PROBE_EMBEDDED",
         "-DNF_BUILD_SHA='\"$(BUILD_SHA)\"' "
         "-DNF_SUITE_BUILD_SHA='\"$(SUITE_BUILD_SHA)\"' "
+        "-DNF_BEARSSL_BUILD_SHA='\"$(BEARSSL_BUILD_SHA)\"' "
         "-DNF_IPFW_PROBE_EMBEDDED",
         "runtime compile defines",
     )
@@ -191,6 +193,9 @@ def patch_runtime_main(firewall: Path) -> None:
         '#define NF_BUILD_SHA "unknown"\n#endif\n'
         '#ifndef NF_SUITE_BUILD_SHA\n'
         '#define NF_SUITE_BUILD_SHA "unknown"\n'
+        '#endif\n'
+        '#ifndef NF_BEARSSL_BUILD_SHA\n'
+        '#define NF_BEARSSL_BUILD_SHA "unknown"\n'
         '#endif\n',
         "suite build define",
     )
@@ -997,8 +1002,8 @@ def patch_runtime_main(firewall: Path) -> None:
         text,
         '    printf("[nanofirewall] build-commit=%s custom-policy=official-mask-and-negative-cache-v3\\n",NF_BUILD_SHA);\n',
         '    printf("[nanofirewall] build-commit=%s custom-policy=official-mask-and-negative-cache-v3\\n",NF_BUILD_SHA);\n'
-        '    nf_log_printf("[nanosuite] build-commit=%s firewall-base=%s startup-path=COMMON\\n",\n'
-        '                  NF_SUITE_BUILD_SHA,NF_BUILD_SHA);\n',
+        '    nf_log_printf("[nanosuite] build-commit=%s firewall-base=%s bearssl=%s startup-path=COMMON\\n",\n'
+        '                  NF_SUITE_BUILD_SHA,NF_BUILD_SHA,NF_BEARSSL_BUILD_SHA);\n',
         "common suite build provenance log",
     )
 
