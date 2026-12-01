@@ -27,10 +27,27 @@ class SharedSceNetContract(unittest.TestCase):
         )[1].split(
             "int suite_scenet_ps5_init_raw(",1
         )[0]
+        self.assertIn("if (!base_owner_consistent())",acquire)
+        self.assertLess(
+            acquire.index("if (!base_owner_consistent())"),
+            acquire.index("suite_net_acquire(&g_net.owner)"),
+        )
         self.assertIn("if (rc != SUITE_NET_ALREADY_ACTIVE)",acquire)
         self.assertNotIn("rc != SUITE_NET_OK",acquire)
+
+        self.assertIn("if (!base_owner_consistent())",release)
+        self.assertLess(
+            release.index("if (!base_owner_consistent())"),
+            release.index("suite_net_release(&g_net.owner)"),
+        )
         self.assertIn("if (rc != SUITE_NET_DEFERRED)",release)
         self.assertNotIn("rc != SUITE_NET_OK",release)
+
+    def test_final_close_validates_aggregate_owner_before_pool_destroy(self):
+        close=SOURCE.split("suite_scenet_result suite_scenet_ps5_close(",1)[1]
+        consistency=close.index("if (!base_owner_consistent())")
+        destroy=close.index("g_net.pool_destroy(g_net.pool_id)")
+        self.assertLess(consistency,destroy)
 
     def test_shared_pool_is_exactly_64k(self):
         self.assertIn("#define SUITE_SCENET_POOL_BYTES (64 * 1024)",SOURCE)
