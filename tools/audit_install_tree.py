@@ -192,21 +192,25 @@ def audit_docs(repo_root: Path) -> None:
             "one integrated PS5 ELF",
             "/data/nanosuite/status.bin",
             "firmware 13.60",
+            "Firewall HTTPS updater stop/join",
         ),
         "docs/INSTALL.md": (
             "Do not run standalone nanoFIREWALL or standalone nanoDNS",
             "127.0.0.1",
             "13.60",
+            "update worker drains/releases its SceNet lease first",
         ),
         "docs/ARCHITECTURE.md": (
             "one sceNetInit",
             "DNS worker stop and join",
             "/data/nanosuite/nanosuite.ini",
+            "request Firewall HTTPS updater stop and join it",
         ),
         "SECURITY.md": (
             "nanoSUITE",
             "13.60",
             "integrated binary",
+            "updater is joined and its lease released before DNS teardown",
         ),
     }
 
