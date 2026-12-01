@@ -952,10 +952,17 @@ def patch_shared_scenet_backends(firewall: Path) -> None:
     )
     new = (
         "    int init_raw=0;\n"
-        "    if(suite_scenet_ps5_init_raw(&init_raw)!=0||init_raw<0||\n"
-        "       suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_DUMP)!=SUITE_SCENET_OK) {\n"
-        "        nf_log_printf(\"[nanosuite] SCE_NET_DUMP_PROBE shared-scenet=FAILED init-raw=0x%08x\\n\",(unsigned)init_raw);\n"
-        "        dlclose(g_dump.module);reset_state();return -1;\n"
+        "    if(suite_scenet_ps5_init_raw(&init_raw)!=0||init_raw<0){\n"
+        "        g_dump_shared_scenet_compromised=1;\n"
+        "        nf_log_printf(\"[nanosuite] SCE_NET_DUMP_PROBE shared-scenet=COMPROMISED stage=INIT_RAW raw=0x%08x\\n\",(unsigned)init_raw);\n"
+        "        return -2;\n"
+        "    }\n"
+        "    suite_scenet_result shared=suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_DUMP);\n"
+        "    if(shared!=SUITE_SCENET_OK){\n"
+        "        g_dump_shared_scenet_compromised=1;\n"
+        "        nf_log_printf(\"[nanosuite] SCE_NET_DUMP_PROBE shared-scenet=COMPROMISED stage=ACQUIRE result=%s ownership=RETAINED\\n\",\n"
+        "                      suite_scenet_result_name(shared));\n"
+        "        return -2;\n"
         "    }\n"
         "    g_dump.net_initialized=1;\n"
     )
