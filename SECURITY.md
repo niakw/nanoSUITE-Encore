@@ -36,6 +36,8 @@ Mandatory policy is evaluated before configurable exceptions and overrides. A ma
 
 If the requested DNS profile cannot be loaded, the compiled mandatory masks may continue serving as a protective fallback, but the DNS component remains `DEGRADED` and retries the requested profile. Fallback operation is never sufficient for global or DNS `VERIFIED` status.
 
+The integrated DNS profile is parsed fail-closed. Unknown/malformed sections, invalid known network values, duplicate sensitive keys, embedded NUL data, non-loopback listener addresses, invalid upstream addresses and per-upstream timeouts outside 50–2000 ms reject the requested profile. The `log=` key is compatibility metadata only; nanoSUITE never opens a second DNS log.
+
 Upstream replies must match the request identity and are rejected if protected aliases/names appear in supported name-bearing records.
 
 ## Filesystem safety
