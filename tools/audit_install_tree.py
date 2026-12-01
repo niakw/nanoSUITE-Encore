@@ -194,6 +194,7 @@ def audit_docs(repo_root: Path) -> None:
             "firmware 13.60",
             "Firewall HTTPS updater stop/join",
             "legacy-resident guard",
+            "verification-only DNS AuthID admission",
         ),
         "docs/INSTALL.md": (
             "Do not run standalone nanoFIREWALL or standalone nanoDNS",
@@ -202,6 +203,8 @@ def audit_docs(repo_root: Path) -> None:
             "update worker drains/releases its SceNet lease first",
             "exit code `22`",
             "stale **unlocked** lock file",
+            "dns-authid=READY_UNCHANGED",
+            "mutation=NONE",
         ),
         "docs/ARCHITECTURE.md": (
             "one sceNetInit",
@@ -209,6 +212,7 @@ def audit_docs(repo_root: Path) -> None:
             "/data/nanosuite/nanosuite.ini",
             "request Firewall HTTPS updater stop and join it",
             "F_GETLK",
+            "never calls `kernel_set_ucred_authid`",
         ),
         "SECURITY.md": (
             "nanoSUITE",
@@ -216,6 +220,7 @@ def audit_docs(repo_root: Path) -> None:
             "integrated binary",
             "updater is joined and its lease released before DNS teardown",
             "record locks with `F_GETLK`",
+            "never rewrites the process AuthID",
         ),
     }
 
