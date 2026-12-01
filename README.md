@@ -33,7 +33,7 @@ The repository currently has:
 - one singleton runtime;
 - one shared `sceNetInit` / `sceNetTerm` lifecycle;
 - one shared **64 KiB SceNet socket pool**, matching nanoDNS 13.60 requirements;
-- explicit SceNet client leases for Firewall backends and the DNS worker;
+- explicit SceNet client leases for Firewall backends, the startup update worker and the DNS worker;
 - a dedicated DNS worker so upstream DNS latency cannot stall Firewall reconciliation;
 - one global `nanosuite.ini`;
 - a generated Firewall config projection under the suite runtime tree;
@@ -50,7 +50,7 @@ The transformed Firewall source is also run through the parent nanoFIREWALL Pyth
 | Separate residents | nanoSUITE |
 |---|---|
 | Two processes | **One process** |
-| Multiple network lifecycles | **One SceNet Init/Term** |
+| Multiple network lifecycles | **One SceNet Init/Term with explicit client leases** |
 | nanoDNS owns a separate SceNet pool | **One shared socket pool** |
 | Independent lifecycle state | **Explicit component state + global status** |
 | Firewall and DNS shutdown independently | **DNS drain → DNS lease release → Firewall restore → pool destroy → SceNet Term** |
