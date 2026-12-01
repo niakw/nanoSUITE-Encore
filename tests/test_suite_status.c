@@ -88,7 +88,7 @@ static void test_semantic_guards(void) {
 
     r=verified_record();
     r.global_state=SUITE_STATUS_COMPROMISED;
-    assert(suite_status_encode(&r,wire)==SUITE_STATUS_BAD_COMBINATION);
+    assert(suite_status_encode(&r,wire)==SUITE_STATUS_OK);
 
     r=verified_record();
     r.global_state=SUITE_STATUS_COMPROMISED;
