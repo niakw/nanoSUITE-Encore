@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "suite_dns_bridge.h"
+#include "dns_config.h"
 
 #include <string.h>
 #include <time.h>
@@ -20,6 +21,18 @@ void suite_dns_bridge_init(
     memset(bridge, 0, sizeof(*bridge));
     bridge->profile_path = profile_path;
     bridge->port = port;
+}
+
+static int configured_profile_is_ready(const suite_dns_bridge *bridge) {
+    suite_dns_config candidate;
+    int rc;
+
+    if (!bridge || !bridge->profile_path) return 0;
+    memset(&candidate, 0, sizeof(candidate));
+    rc = suite_dns_config_load_file(&candidate, bridge->profile_path);
+    if (rc == 0)
+        suite_dns_config_release(&candidate);
+    return rc == 0;
 }
 
 static int ensure_engine(suite_dns_bridge *bridge) {
@@ -134,6 +147,16 @@ int suite_dns_bridge_tick(suite_dns_bridge *bridge) {
             bridge->prepared = 0;
             bridge->next_retry_ms = now + DNS_RETRY_MS;
         } else if (status.config_fallback && now >= bridge->next_retry_ms) {
+            /*
+             * Keep the protective fallback listener continuously available
+             * while the requested profile is still missing or invalid.
+             * Only stop/rebind after a bounded preflight proves that the
+             * configured profile is currently parseable.
+             */
+            bridge->next_retry_ms = now + DNS_RETRY_MS;
+            if (!configured_profile_is_ready(bridge))
+                return 1;
+
             rc = bridge->ops.stop(bridge->ops.ctx);
             if (rc != SUITE_COMPONENT_OK) {
                 bridge->compromised = 1;
