@@ -64,9 +64,9 @@ Use a single candidate build for the sequence.
 2. With no standalone parent resident active, confirm nanoSUITE starts normally even if an old unlocked legacy lock file remains.
 3. Start either standalone parent deliberately, then confirm nanoSUITE refuses with exit `22` before creating/rotating its log or changing network state; stop the standalone before continuing.
 4. Confirm one nanoSUITE resident and no standalone nanoDNS/nanoFIREWALL resident.
-5. Confirm the log reports `dns-authid=READY_UNCHANGED` with `mutation=NONE`; if it reports mismatch/unproven, treat DNS as intentionally degraded and do not call the combined candidate qualified.
+5. Confirm the log reports `mutation=NONE admission=LISTENER_CAPABILITY`; the AuthID observation may be `REFERENCE_MATCH`, `DIFFERENT` or `UNPROVEN` and is diagnostic only.
 6. Confirm log reports shared SceNet ready.
-7. Confirm DNS reports verified with the expected mandatory count.
+7. Confirm DNS reports verified with the expected mandatory count and an active IPv4 loopback listener; this listener result, not the AuthID value, is the capability proof.
 8. Confirm the global status is present and combined state is correct.
 9. Verify a mandatory protected A name returns `0.0.0.0`.
 10. Verify a permitted name resolves through upstream DNS.
