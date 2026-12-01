@@ -365,8 +365,8 @@ def patch_runtime_main(firewall: Path) -> None:
         "    if(g_running&&result==NF_PACKET_RUNTIME_OK&&policy->domain_database_loaded&&nf_db_mode_supported(policy->runtime.mode)) {\n"
         "        if(nf_https_ready(&update.https)&&pthread_create(&update.thread,NULL,update_worker,&update)==0) {\n"
         "            update.running=1;\n"
-        "            puts(\\\"[nanofirewall] github-update=startup-check-once\\\");\n"
-        "        } else puts(\\\"[nanofirewall] github-update=unavailable-local-retained\\\");\n"
+        "            puts(\"[nanofirewall] github-update=startup-check-once\");\n"
+        "        } else puts(\"[nanofirewall] github-update=unavailable-local-retained\");\n"
         "    }\n"
     )
     update_start_new = (
@@ -379,20 +379,20 @@ def patch_runtime_main(firewall: Path) -> None:
         "                suite_update_scenet_lease=1;\n"
         "                if(pthread_create(&update.thread,NULL,update_worker,&update)==0){\n"
         "                    update.running=1;\n"
-        "                    puts(\\\"[nanofirewall] github-update=startup-check-once\\\");\n"
-        "                    nf_log_puts(\\\"[nanosuite] updater-scenet-lease=ACQUIRED\\\");\n"
+        "                    puts(\"[nanofirewall] github-update=startup-check-once\");\n"
+        "                    nf_log_puts(\"[nanosuite] updater-scenet-lease=ACQUIRED\");\n"
         "                }else{\n"
         "                    suite_scenet_result release_rc=suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_FIREWALL_UPDATE);\n"
         "                    if(release_rc==SUITE_SCENET_OK)suite_update_scenet_lease=0;\n"
         "                    else result=NF_PACKET_RUNTIME_COMPROMISED;\n"
-        "                    puts(\\\"[nanofirewall] github-update=unavailable-local-retained\\\");\n"
+        "                    puts(\"[nanofirewall] github-update=unavailable-local-retained\");\n"
         "                }\n"
         "            }else{\n"
-        "                nf_log_printf(\\\"[nanosuite] updater-scenet-lease=REFUSED result=%s; update skipped\\\\n\\\",\n"
+        "                nf_log_printf(\"[nanosuite] updater-scenet-lease=REFUSED result=%s; update skipped\\n\",\n"
         "                              suite_scenet_result_name(update_lease_rc));\n"
-        "                puts(\\\"[nanofirewall] github-update=unavailable-local-retained\\\");\n"
+        "                puts(\"[nanofirewall] github-update=unavailable-local-retained\");\n"
         "            }\n"
-        "        }else puts(\\\"[nanofirewall] github-update=unavailable-local-retained\\\");\n"
+        "        }else puts(\"[nanofirewall] github-update=unavailable-local-retained\");\n"
         "    }\n"
     )
     text = replace_once(
@@ -409,9 +409,9 @@ def patch_runtime_main(firewall: Path) -> None:
         "                    suite_scenet_result update_release=suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_FIREWALL_UPDATE);\n"
         "                    if(update_release==SUITE_SCENET_OK){\n"
         "                        suite_update_scenet_lease=0;\n"
-        "                        nf_log_puts(\\\"[nanosuite] updater-scenet-lease=RELEASED phase=RUNTIME_DONE\\\");\n"
+        "                        nf_log_puts(\"[nanosuite] updater-scenet-lease=RELEASED phase=RUNTIME_DONE\");\n"
         "                    }else{\n"
-        "                        nf_log_printf(\\\"[nanosuite] updater-scenet-lease=RELEASE_FAILED phase=RUNTIME_DONE result=%s\\\\n\\\",\n"
+        "                        nf_log_printf(\"[nanosuite] updater-scenet-lease=RELEASE_FAILED phase=RUNTIME_DONE result=%s\\n\",\n"
         "                                      suite_scenet_result_name(update_release));\n"
         "                        result=NF_PACKET_RUNTIME_COMPROMISED;\n"
         "                    }\n"
@@ -425,7 +425,7 @@ def patch_runtime_main(firewall: Path) -> None:
     update_shutdown_old = (
         "    if(update.running)pthread_join(update.thread,NULL);\n"
         "    free(update.bytes);\n"
-        "    puts(\\\"[nanofirewall] shutdown: update worker drained\\\");\n"
+        "    puts(\"[nanofirewall] shutdown: update worker drained\");\n"
     )
     update_shutdown_new = (
         "    if(update.running)pthread_join(update.thread,NULL);\n"
@@ -433,15 +433,15 @@ def patch_runtime_main(firewall: Path) -> None:
         "        suite_scenet_result update_release=suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_FIREWALL_UPDATE);\n"
         "        if(update_release==SUITE_SCENET_OK){\n"
         "            suite_update_scenet_lease=0;\n"
-        "            nf_log_puts(\\\"[nanosuite] updater-scenet-lease=RELEASED phase=SHUTDOWN\\\");\n"
+        "            nf_log_puts(\"[nanosuite] updater-scenet-lease=RELEASED phase=SHUTDOWN\");\n"
         "        }else{\n"
-        "            nf_log_printf(\\\"[nanosuite] updater-scenet-lease=RELEASE_FAILED phase=SHUTDOWN result=%s; firewall retained\\\\n\\\",\n"
+        "            nf_log_printf(\"[nanosuite] updater-scenet-lease=RELEASE_FAILED phase=SHUTDOWN result=%s; firewall retained\\n\",\n"
         "                          suite_scenet_result_name(update_release));\n"
         "            result=NF_PACKET_RUNTIME_COMPROMISED;\n"
         "        }\n"
         "    }\n"
         "    free(update.bytes);\n"
-        "    puts(\\\"[nanofirewall] shutdown: update worker drained\\\");\n"
+        "    puts(\"[nanofirewall] shutdown: update worker drained\");\n"
     )
     text = replace_once(
         text, update_shutdown_old, update_shutdown_new,
