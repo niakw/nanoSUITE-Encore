@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+from pathlib import Path
+import unittest
+
+ROOT=Path(__file__).resolve().parents[1]
+SOURCE=(ROOT/"src"/"suite_scenet_ps5.c").read_text(encoding="utf-8")
+HEADER=(ROOT/"src"/"suite_scenet_ps5.h").read_text(encoding="utf-8")
+
+class SharedSceNetContract(unittest.TestCase):
+    def test_dns_has_explicit_client_lease(self):
+        self.assertIn("SUITE_SCENET_CLIENT_DNS",HEADER)
+        self.assertIn("client_leases[SUITE_SCENET_CLIENT_COUNT]",SOURCE)
+
+    def test_one_init_and_one_term_resolution(self):
+        self.assertEqual(SOURCE.count('dlsym(g_net.module, "sceNetInit")'),1)
+        self.assertEqual(SOURCE.count('dlsym(g_net.module, "sceNetTerm")'),1)
+
+    def test_shared_pool_is_exactly_64k(self):
+        self.assertIn("#define SUITE_SCENET_POOL_BYTES (64 * 1024)",SOURCE)
+        self.assertIn(
+            'g_net.pool_create("nanosuite", SUITE_SCENET_POOL_BYTES, 0)',
+            SOURCE,
+        )
+
+    def test_close_checks_clients_before_pool_destroy_before_term(self):
+        close=SOURCE.split("suite_scenet_result suite_scenet_ps5_close(",1)[1]
+        clients=close.index("if (client_total() != 0)")
+        destroy=close.index("g_net.pool_destroy(g_net.pool_id)")
+        release=close.index("suite_net_release(&g_net.owner)")
+        self.assertLess(clients,destroy)
+        self.assertLess(destroy,release)
+
+    def test_pool_destroy_failure_cannot_term(self):
+        close=SOURCE.split("suite_scenet_result suite_scenet_ps5_close(",1)[1]
+        block=close.split("if (g_net.pool_id >= 0)",1)[1].split(
+            "rc = suite_net_release(&g_net.owner)",1
+        )[0]
+        self.assertIn("return SUITE_SCENET_POOL_FAILED",block)
+
+    def test_pool_create_failure_balances_base_owner_only(self):
+        opened=SOURCE.split("suite_scenet_result suite_scenet_ps5_open(",1)[1]
+        failed=opened.split("if (g_net.pool_id < 0)",1)[1].split(
+            "return SUITE_SCENET_OK",1
+        )[0]
+        self.assertIn("suite_net_release(&g_net.owner)",failed)
+        self.assertNotIn("pool_destroy",failed)
+
+if __name__=="__main__":
+    unittest.main()
