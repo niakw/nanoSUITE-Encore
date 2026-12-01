@@ -17,6 +17,7 @@
 
 - [x] extract mandatory DNS policy into a generated reusable module;
 - [x] extract hardened DNS wire parser / local mandatory deny response builder;
+- [x] extract upstream response identity / protected-alias validation;
 - [ ] split remaining nanoDNS process lifecycle from DNS listener/runtime;
 - [ ] create `dns_engine` API;
 - [ ] remove independent SceNet init/term from the engine;
