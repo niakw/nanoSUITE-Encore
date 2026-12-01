@@ -230,6 +230,14 @@ jobs:
             src/suite_dns_bridge.c tests/test_suite_dns_bridge.c
           ASAN_OPTIONS=detect_leaks=1 ./build/test_suite_dns_bridge_san
           cc -Wall -Wextra -Werror -std=c11 -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer -pthread \
+            -Isrc -o build/test_suite_dns_supervisor_san \
+            src/dns_policy.c src/dns_config.c src/dns_wire.c \
+            src/dns_upstream.c src/dns_request.c src/dns_engine.c \
+            src/suite_dns_bridge.c src/suite_dns_supervisor.c \
+            tests/test_suite_dns_supervisor.c
+          ASAN_OPTIONS=detect_leaks=1 ./build/test_suite_dns_supervisor_san
+          cc -Wall -Wextra -Werror -std=c11 -O1 -g \
             -fsanitize=address,undefined -fno-omit-frame-pointer \
             -Isrc -o build/test_suite_config_san \
             src/suite_config.c tests/test_suite_config.c
