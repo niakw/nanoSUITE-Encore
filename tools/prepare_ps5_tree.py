@@ -30,6 +30,10 @@ SUITE_FILES = [
     "suite_dns_bridge.c",
     "suite_privilege_ps5.h",
     "suite_privilege_ps5.c",
+    "suite_net_owner.h",
+    "suite_net_owner.c",
+    "suite_scenet_ps5.h",
+    "suite_scenet_ps5.c",
 ]
 
 SUITE_C_SOURCES = [
@@ -41,6 +45,8 @@ SUITE_C_SOURCES = [
     "src/nanosuite/dns_engine.c",
     "src/nanosuite/suite_dns_bridge.c",
     "src/nanosuite/suite_privilege_ps5.c",
+    "src/nanosuite/suite_net_owner.c",
+    "src/nanosuite/suite_scenet_ps5.c",
 ]
 
 
@@ -133,7 +139,8 @@ def patch_runtime_main(firewall: Path) -> None:
         '#include "selective_probe_errno.h"\n',
         '#include "selective_probe_errno.h"\n'
         '#include "nanosuite/suite_dns_bridge.h"\n'
-        '#include "nanosuite/suite_privilege_ps5.h"\n',
+        '#include "nanosuite/suite_privilege_ps5.h"\n'
+        '#include "nanosuite/suite_scenet_ps5.h"\n',
         "suite includes",
     )
 
@@ -147,6 +154,37 @@ def patch_runtime_main(firewall: Path) -> None:
         "suite build define",
     )
 
+    text = replace_once(
+        text,
+        "static atomic_int worker_stop = ATOMIC_VAR_INIT(0);\n",
+        "static atomic_int worker_stop = ATOMIC_VAR_INIT(0);\n"
+        "static int g_suite_dns_privileged = 0;\n"
+        "static int g_suite_scenet_opened = 0;\n",
+        "suite global state",
+    )
+
+    signal_marker = (
+        "static void on_signal(int signal_number) {\n"
+        "    (void)signal_number;\n"
+        "    g_running = 0;\n"
+        "}\n"
+    )
+    signal_insert = signal_marker + (
+        "\nstatic int suite_scenet_finalize(const char *phase) {\n"
+        "    if(!g_suite_scenet_opened)return 0;\n"
+        "    int term_raw=0;\n"
+        "    suite_scenet_result rc=suite_scenet_ps5_close(&term_raw);\n"
+        "    nf_log_printf(\"[nanosuite] scenet-close phase=%s result=%s "
+        "term-raw=0x%08x active-clients=%u\\n\",\n"
+        "                  phase,suite_scenet_result_name(rc),(unsigned)term_raw,\n"
+        "                  (unsigned)suite_scenet_ps5_active_clients());\n"
+        "    if(rc==SUITE_SCENET_OK){g_suite_scenet_opened=0;return 0;}\n"
+        "    return -1;\n"
+        "}\n"
+    )
+    text = replace_once(
+        text, signal_marker, signal_insert, "suite SceNet finalizer")
+
     vars_marker = (
         "    nf_status_policy_kind status_assurance =\n"
         "        qualified ? NF_STATUS_POLICY_PACKET_FILTER_V1 : NF_STATUS_POLICY_NONE;\n"
@@ -154,8 +192,7 @@ def patch_runtime_main(firewall: Path) -> None:
     vars_insert = vars_marker + (
         "    suite_dns_bridge suite_dns;\n"
         "    suite_dns_bridge_init(&suite_dns, SUITE_DNS_DEFAULT_PROFILE, 53u);\n"
-        "    int suite_dns_privileged = "
-        "suite_ps5_prepare_network_privileges() == 0;\n"
+        "    int suite_dns_privileged = g_suite_dns_privileged;\n"
         "    int suite_dns_last = -99;\n"
         "    nf_log_printf(\"[nanosuite] build-commit=%s firewall-base=%s "
         "dns-profile=%s authid=%s\\n\",\n"
@@ -251,12 +288,249 @@ def patch_runtime_main(firewall: Path) -> None:
     )
     text = replace_once(
         text,
+        "    if(nf_log_prune_traffic(NF_PS5_RUNTIME_DIR \"/network-rejected.log\",NF_PS5_RUNTIME_DIR \"/network-rejected.prev.log\")!=0)\n        puts(\"[nanofirewall] traffic-log-prune=failed\");\n",
+        "    g_suite_dns_privileged=suite_ps5_prepare_network_privileges()==0;\n    nf_log_printf(\"[nanosuite] privilege-authid=%s\\n\",\n                  g_suite_dns_privileged?\"READY\":\"FAILED_DNS_WILL_DEGRADE\");\n    if(policy.runtime.mode!=NF_MODE_OBSERVE){\n        suite_scenet_result net_rc=suite_scenet_ps5_open();\n        if(net_rc!=SUITE_SCENET_OK){\n            nf_log_printf(\"[nanosuite] ERROR shared-scenet=open-failed result=%s exit=20\\n\",\n                          suite_scenet_result_name(net_rc));\n            nf_ps5_status_remove(&app.status);\n            nf_log_close();\n            nf_ps5_lock_release(&lock_fd);\n            nf_firewall_policy_free(&policy);\n            return 20;\n        }\n        g_suite_scenet_opened=1;\n        int init_raw=0;\n        (void)suite_scenet_ps5_init_raw(&init_raw);\n        nf_log_printf(\"[nanosuite] shared-scenet=READY init-raw=0x%08x owner=SUITE\\n\",\n                      (unsigned)init_raw);\n    }\n\n    if(nf_log_prune_traffic(NF_PS5_RUNTIME_DIR \"/network-rejected.log\",NF_PS5_RUNTIME_DIR \"/network-rejected.prev.log\")!=0)\n        puts(\"[nanofirewall] traffic-log-prune=failed\");\n",
+        "shared SceNet startup",
+    )
+
+    text = replace_once(
+        text,
+        "    nf_ps5_status_remove(&app.status);\n    nf_reject_log_close();\n",
+        "    if(suite_scenet_finalize(\"NORMAL_RUNTIME_RETURN\")!=0&&exit_code==0)\n        exit_code=16;\n\n    nf_ps5_status_remove(&app.status);\n    nf_reject_log_close();\n",
+        "shared SceNet normal shutdown",
+    )
+
+    worker_exit_marker = (
+        "        nf_ps5_status_remove(&app->status);\n"
+        "        nf_ipfw_backend_ps5_close(&backend);\n"
+        "        nf_reject_log_close();\n"
+        "        nf_log_close();\n"
+        "        _exit(NF_EXIT_WORKER_STALLED);\n"
+    )
+    worker_exit_insert = (
+        "        nf_ps5_status_remove(&app->status);\n"
+        "        nf_ipfw_backend_ps5_close(&backend);\n"
+        "        (void)suite_scenet_finalize(\"WORKER_STALLED_EXIT\");\n"
+        "        nf_reject_log_close();\n"
+        "        nf_log_close();\n"
+        "        _exit(NF_EXIT_WORKER_STALLED);\n"
+    )
+    text = replace_once(
+        text, worker_exit_marker, worker_exit_insert,
+        "shared SceNet abnormal shutdown",
+    )
+
+    text = replace_once(
+        text,
         'process-label=nanofirewall thread-name-rc=',
         'process-label=nanosuite thread-name-rc=',
         "process label log",
     )
 
     path.write_text(text, encoding="utf-8")
+
+
+
+def patch_shared_scenet_backends(firewall: Path) -> None:
+    route = firewall / "src" / "route_containment_ps5.c"
+    text = route.read_text(encoding="utf-8")
+    text = replace_once(
+        text,
+        '#include "secure_zero.h"\n',
+        '#include "secure_zero.h"\n#include "nanosuite/suite_scenet_ps5.h"\n',
+        "route shared include",
+    )
+    old = (
+        "    int init_raw=c->net_init();\n"
+        "    if(init_raw<0){\n"
+        "        nf_log_printf(\"[nanofirewall] route-containment open=FAILED stage=sceNetInit raw=0x%08x; refusing getters or route mutations\\n\",\n"
+        "                      (unsigned)init_raw);\n"
+        "        dlclose(c->module);memset(c,0,sizeof(*c));return -1;\n"
+        "    }\n"
+        "    c->net_initialized=1;\n"
+    )
+    new = (
+        "    int init_raw=0;\n"
+        "    if(suite_scenet_ps5_init_raw(&init_raw)!=0||init_raw<0||\n"
+        "       suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_ROUTE_GUARD)!=SUITE_SCENET_OK){\n"
+        "        nf_log_printf(\"[nanosuite] route-containment shared-scenet=FAILED init-raw=0x%08x\\n\",(unsigned)init_raw);\n"
+        "        dlclose(c->module);memset(c,0,sizeof(*c));return -1;\n"
+        "    }\n"
+        "    c->net_initialized=1;\n"
+    )
+    text = replace_once(text, old, new, "route shared acquire")
+    old = (
+        "    int term_raw=0;\n"
+        "    if(c->net_initialized&&c->net_term)term_raw=c->net_term();\n"
+        "    if(c->module)dlclose(c->module);\n"
+    )
+    new = (
+        "    int term_raw=0;\n"
+        "    if(c->net_initialized&&\n"
+        "       suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_ROUTE_GUARD)!=SUITE_SCENET_OK){\n"
+        "        nf_log_puts(\"[nanosuite] route-containment shared-scenet release=FAILED\");\n"
+        "        return -1;\n"
+        "    }\n"
+        "    c->net_initialized=0;\n"
+        "    if(c->module)dlclose(c->module);\n"
+    )
+    text = replace_once(text, old, new, "route shared release")
+    text = text.replace(
+        "route-containment close term-raw=0x%08x residual=0",
+        "route-containment close shared-scenet=LEASE_RELEASED residual=0",
+        1,
+    )
+    route.write_text(text, encoding="utf-8")
+
+    native = firewall / "src" / "native_selective_route_ps5.c"
+    text = native.read_text(encoding="utf-8")
+    text = replace_once(
+        text,
+        '#include "runtime_log.h"\n',
+        '#include "runtime_log.h"\n#include "nanosuite/suite_scenet_ps5.h"\n',
+        "native shared include",
+    )
+    old = (
+        "    int raw=s->net_init();\n"
+        "    if(raw<0){\n"
+        "        nf_log_printf(\"[nanofirewall] native-selective open=FAILED stage=sceNetInit raw=0x%08x\\n\",(unsigned)raw);\n"
+        "        dlclose(s->module);free(s);return -1;\n"
+        "    }\n"
+        "    s->net_initialized=1;ctx->opaque=s;ctx->opened=1;\n"
+    )
+    new = (
+        "    int raw=0;\n"
+        "    if(suite_scenet_ps5_init_raw(&raw)!=0||raw<0||\n"
+        "       suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_NATIVE_SELECTIVE)!=SUITE_SCENET_OK){\n"
+        "        nf_log_printf(\"[nanosuite] native-selective shared-scenet=FAILED init-raw=0x%08x\\n\",(unsigned)raw);\n"
+        "        dlclose(s->module);free(s);return -1;\n"
+        "    }\n"
+        "    s->net_initialized=1;ctx->opaque=s;ctx->opened=1;\n"
+    )
+    text = replace_once(text, old, new, "native shared acquire")
+    old = (
+        "    int raw=0;if(s->net_initialized&&s->net_term)raw=s->net_term();\n"
+        "    if(s->module)dlclose(s->module);free(s);\n"
+    )
+    new = (
+        "    int raw=0;\n"
+        "    if(s->net_initialized&&\n"
+        "       suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_NATIVE_SELECTIVE)!=SUITE_SCENET_OK){\n"
+        "        nf_log_puts(\"[nanosuite] native-selective shared-scenet release=FAILED\");\n"
+        "        return -1;\n"
+        "    }\n"
+        "    s->net_initialized=0;\n"
+        "    if(s->module)dlclose(s->module);free(s);\n"
+    )
+    text = replace_once(text, old, new, "native shared release")
+    text = text.replace(
+        "native-selective close=COMPLETE term-raw=0x%08x",
+        "native-selective close=COMPLETE shared-scenet=LEASE_RELEASED",
+        1,
+    )
+    native.write_text(text, encoding="utf-8")
+
+    dump = firewall / "src" / "sce_net_dump_ps5.c"
+    text = dump.read_text(encoding="utf-8")
+    text = replace_once(
+        text,
+        '#include "runtime_log.h"\n',
+        '#include "runtime_log.h"\n#include "nanosuite/suite_scenet_ps5.h"\n',
+        "dump shared include",
+    )
+    old = (
+        "    int init_raw=g_dump.net_init();\n"
+        "    if(init_raw<0) {\n"
+        "        nf_log_printf(\"[nanofirewall] SCE_NET_DUMP_PROBE status=UNAVAILABLE stage=sceNetInit raw=0x%08x\\n\",\n"
+        "                      (unsigned)init_raw);\n"
+        "        dlclose(g_dump.module);reset_state();return -1;\n"
+        "    }\n"
+        "    g_dump.net_initialized=1;\n"
+    )
+    new = (
+        "    int init_raw=0;\n"
+        "    if(suite_scenet_ps5_init_raw(&init_raw)!=0||init_raw<0||\n"
+        "       suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_DUMP)!=SUITE_SCENET_OK) {\n"
+        "        nf_log_printf(\"[nanosuite] SCE_NET_DUMP_PROBE shared-scenet=FAILED init-raw=0x%08x\\n\",(unsigned)init_raw);\n"
+        "        dlclose(g_dump.module);reset_state();return -1;\n"
+        "    }\n"
+        "    g_dump.net_initialized=1;\n"
+    )
+    text = replace_once(text, old, new, "dump shared acquire")
+    text = text.replace(
+        "(void)g_dump.net_term();dlclose(g_dump.module);reset_state();return -1;",
+        "(void)suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DUMP);"
+        "dlclose(g_dump.module);reset_state();return -1;",
+    )
+    old = (
+        "    if(g_dump.net_initialized&&g_dump.net_term) {\n"
+        "        int raw=g_dump.net_term();\n"
+        "        nf_log_printf(\"[nanofirewall] SCE_NET_DUMP_PROBE shutdown=sceNetTerm raw=0x%08x\\n\",(unsigned)raw);\n"
+        "    }\n"
+    )
+    new = (
+        "    if(g_dump.net_initialized) {\n"
+        "        suite_scenet_result shared=suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DUMP);\n"
+        "        nf_log_printf(\"[nanosuite] SCE_NET_DUMP_PROBE shutdown=shared-scenet-release result=%s\\n\",\n"
+        "                      suite_scenet_result_name(shared));\n"
+        "    }\n"
+    )
+    text = replace_once(text, old, new, "dump shared release")
+    dump.write_text(text, encoding="utf-8")
+
+    sony = firewall / "src" / "sony_adapter.c"
+    text = sony.read_text(encoding="utf-8")
+    text = replace_once(
+        text,
+        '#include "sony_adapter.h"\n',
+        '#include "sony_adapter.h"\n#include "nanosuite/suite_scenet_ps5.h"\n',
+        "sony shared include",
+    )
+    old = (
+        "    int raw = a->net_init();\n"
+        "    if (!raw_success(a, NF_NATIVE_OP_NET_INIT, raw)) {\n"
+        "        dlclose(a->module);\n"
+        "        memset(a, 0, sizeof(*a));\n"
+        "        return NF_SONY_ADAPTER_NET_INIT_FAILED;\n"
+        "    }\n"
+        "    a->net_initialized = 1;\n"
+    )
+    new = (
+        "    int raw=0;\n"
+        "    if(suite_scenet_ps5_init_raw(&raw)!=0||\n"
+        "       !raw_success(a,NF_NATIVE_OP_NET_INIT,raw)||\n"
+        "       suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_SONY_ADAPTER)!=SUITE_SCENET_OK){\n"
+        "        dlclose(a->module);memset(a,0,sizeof(*a));\n"
+        "        return NF_SONY_ADAPTER_NET_INIT_FAILED;\n"
+        "    }\n"
+        "    if(a->qualification.native_abi.success_known[NF_NATIVE_OP_NET_TERM]&&\n"
+        "       suite_scenet_ps5_require_term_raw(\n"
+        "           a->qualification.native_abi.success_raw[NF_NATIVE_OP_NET_TERM])!=SUITE_SCENET_OK){\n"
+        "        (void)suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_SONY_ADAPTER);\n"
+        "        dlclose(a->module);memset(a,0,sizeof(*a));\n"
+        "        return NF_SONY_ADAPTER_NET_INIT_FAILED;\n"
+        "    }\n"
+        "    a->net_initialized=1;\n"
+    )
+    text = replace_once(text, old, new, "sony shared acquire")
+    old = (
+        "    if (a->net_initialized) {\n"
+        "        if (!a->net_term ||\n"
+        "            !raw_success(a, NF_NATIVE_OP_NET_TERM, a->net_term()))\n"
+        "            result = -1;\n"
+        "        a->net_initialized = 0;\n"
+        "    }\n"
+    )
+    new = (
+        "    if(a->net_initialized){\n"
+        "        if(suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_SONY_ADAPTER)!=SUITE_SCENET_OK)\n"
+        "            result=-1;\n"
+        "        else\n"
+        "            a->net_initialized=0;\n"
+        "    }\n"
+    )
+    text = replace_once(text, old, new, "sony shared release")
+    sony.write_text(text, encoding="utf-8")
 
 
 def write_manifest(suite: Path, firewall: Path) -> None:
@@ -289,6 +563,7 @@ def main() -> None:
     patch_runtime_paths(firewall)
     patch_makefile(firewall)
     patch_runtime_main(firewall)
+    patch_shared_scenet_backends(firewall)
     write_manifest(suite, firewall)
 
     runtime = (firewall / "src" / "runtime_main.c").read_text(encoding="utf-8")
