@@ -1396,6 +1396,12 @@ def main() -> None:
         fail("runtime_main must not bypass DNS supervisor lease ownership")
 
     main_function = runtime.split("int main(void) {", 1)[1]
+    if (
+        '[nanosuite] build-commit=%s firewall-base=%s startup-path=COMMON'
+        not in main_function
+        or "NF_SUITE_BUILD_SHA,NF_BUILD_SHA" not in main_function
+    ):
+        fail("common startup path does not log exact suite/firewall provenance")
     suite_lock_at = main_function.index("nf_ps5_lock_acquire(NF_PS5_LOCK_PATH")
     legacy_guard_at = main_function.index("suite_legacy_residents_probe(&legacy_path)")
     log_open_at = main_function.index("nf_log_open(")
