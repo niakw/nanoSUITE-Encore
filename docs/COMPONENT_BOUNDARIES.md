@@ -2,9 +2,15 @@
 
 ## nanoFIREWALL Encore
 
-Initial runtime source is pinned to the v0.1.1 release commit:
+Validated v0.1.1 release evidence remains pinned to:
 
 `f46893df0efabc1d93ce98b373a76e7d85f320cd`
+
+nanoSUITE integration source is pinned to:
+
+`a6da4a5b90b8733bad747afda3ab817f6415b5f0`
+
+That integration delta only makes parser bounds explicit for static analysis; it does not inherit additional hardware qualification and is requalified as part of nanoSUITE.
 
 The suite adapter must preserve the tested enforcement logic, especially:
 

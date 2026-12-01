@@ -26,5 +26,6 @@ debug=0
 # 0: keep the DNS layer disabled.
 enabled=1
 
-# Policy/profile must remain inside /data/nanosuite/.
+# The integrated PS5 runtime accepts the canonical shipped profile only.
+# Config text is never used as a free-form filesystem path.
 profile=/data/nanosuite/nanodns4096.ini

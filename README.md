@@ -22,7 +22,7 @@ The target is not a launcher containing two payloads. The current CI already pro
 
 The integration deliberately keeps the two security layers logically separate: DNS cannot claim that Firewall is healthy, and a DNS failure cannot tear down an already verified Firewall.
 
-If the configured DNS profile is missing or rejected, nanoSUITE keeps the compiled mandatory masks active as a protective fallback, but reports DNS as **DEGRADED** and retries the requested profile. A fallback configuration is never advertised as DNS `VERIFIED`. The integrated resolver accepts loopback listeners only (`127/8`, `::1` or IPv6 disabled), validates known profile keys strictly and bounds each upstream attempt to 50–2000 ms.
+The PS5 runtime accepts only the canonical shipped DNS profile `/data/nanosuite/nanodns4096.ini`; configuration cannot select an arbitrary filesystem path. If that profile is missing or rejected, nanoSUITE keeps the compiled mandatory masks active as a protective fallback, reports DNS as **DEGRADED**, and retries the canonical profile. A fallback configuration is never advertised as DNS `VERIFIED`. The integrated resolver accepts loopback listeners only (`127/8`, `::1` or IPv6 disabled), validates known profile keys strictly and bounds each upstream attempt to 50–2000 ms.
 
 ## Current implementation state
 
@@ -161,7 +161,8 @@ The global status is the public nanoSUITE health authority. The Firewall compone
 
 The integration is deterministic and pinned in [`COMPONENTS.lock`](COMPONENTS.lock).
 
-- nanoFIREWALL validated runtime: `f46893df0efabc1d93ce98b373a76e7d85f320cd`
+- nanoFIREWALL validated release: `f46893df0efabc1d93ce98b373a76e7d85f320cd`
+- nanoFIREWALL integration source: `a6da4a5b90b8733bad747afda3ab817f6415b5f0` (parser-bounds hardening; requalified as part of nanoSUITE)
 - nanoDNS validated release: `41e0867ff935b9effff071a86b98d5708850db29`
 - nanoDNS integration source: `697e8f7c362954353ea2275dd1bde907c54d19c7`
 - PS5 Payload SDK: `4122b714c7e7a9449d403812b9d640bf7a55af3f`
