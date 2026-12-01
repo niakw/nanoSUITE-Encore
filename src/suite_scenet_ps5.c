@@ -121,9 +121,11 @@ suite_scenet_result suite_scenet_ps5_open(void) {
             memset(&g_net, 0, sizeof(g_net));
             return SUITE_SCENET_POOL_FAILED;
         }
-        /* Term itself became ambiguous. Preserve the loaded context until
-         * process exit instead of pretending startup cleanup completed. */
-        return SUITE_SCENET_TERM_FAILED;
+        /* Term itself became ambiguous. Preserve and latch the loaded
+         * context until process exit instead of pretending startup cleanup
+         * completed or allowing a second cleanup attempt. */
+        g_net.close_failure = SUITE_SCENET_TERM_FAILED;
+        return g_net.close_failure;
     }
 
     return SUITE_SCENET_OK;
