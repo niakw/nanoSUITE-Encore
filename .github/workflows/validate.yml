@@ -161,8 +161,11 @@ jobs:
           set -euo pipefail
           python3 -m unittest discover -s .transform-firewall/tests -p 'test_*.py' -v
 
-      - name: Run nanoSUITE source contracts
-        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Run install-tree audit contracts
+        run: python3 tests/test_install_tree_audit.py -v
+
+      - name: Run shared SceNet source contracts
+        run: python3 tests/test_suite_scenet_contract.py -v
 
       - name: Compile integration tooling
         run: |
