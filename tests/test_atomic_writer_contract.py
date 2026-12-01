@@ -42,6 +42,22 @@ class AtomicWriterContract(unittest.TestCase):
         self.assertIn("renameat(", CONFIG)
         self.assertIn("renameat(", STATUS)
 
+    def test_atomic_writers_verify_temp_identity_before_write(self):
+        for source in (CONFIG, STATUS):
+            self.assertIn("fstat(fd,&st)!=0", source)
+            self.assertIn("!S_ISREG(st.st_mode)", source)
+            self.assertIn("st.st_nlink!=1", source)
+        self.assertLess(CONFIG.index("fstat(fd,&st)!=0"), CONFIG.index("write_all(fd,rendered"))
+        self.assertLess(STATUS.index("fstat(fd,&st)!=0"), STATUS.index("write_all(fd,wire"))
+
+    def test_projection_writer_verifies_directory_identity(self):
+        open_at = CONFIG.index("dfd=open(directory,O_RDONLY|O_DIRECTORY|O_NOFOLLOW)")
+        fstat_at = CONFIG.index("fstat(dfd,&st)!=0", open_at)
+        temp_at = CONFIG.index("openat(dfd,tmpname", fstat_at)
+        self.assertLess(open_at, fstat_at)
+        self.assertLess(fstat_at, temp_at)
+        self.assertIn("!S_ISDIR(st.st_mode)", CONFIG[fstat_at:temp_at])
+
 
 if __name__ == "__main__":
     unittest.main()
