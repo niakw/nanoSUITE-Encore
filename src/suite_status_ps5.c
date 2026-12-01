@@ -72,7 +72,7 @@ int suite_status_ps5_publish(
     const suite_status_record *record) {
     uint8_t wire[SUITE_STATUS_WIRE_SIZE];
     suite_status_record copy;
-    char temp[96];
+    char temp[128];
     int dfd=-1,fd=-1,rc=-1;
 
     if(!ctx||!record)return -1;
@@ -86,10 +86,16 @@ int suite_status_ps5_publish(
     dfd=open_directory(ctx);
     if(dfd<0)return -1;
 
-    if(snprintf(temp,sizeof(temp),".status.%u.%llu.tmp",
-                (unsigned)copy.writer_pid,
-                (unsigned long long)copy.sequence)<0)
-        goto done;
+    {
+        int n=snprintf(
+            temp,sizeof(temp),".status.%u.%llu.%llu.%llu.tmp",
+            (unsigned)copy.writer_pid,
+            (unsigned long long)copy.boot_sec,
+            (unsigned long long)copy.monotonic_ms,
+            (unsigned long long)copy.sequence);
+        if(n<0||(size_t)n>=sizeof(temp))
+            goto done;
+    }
 
     fd=openat(dfd,temp,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
     if(fd<0)goto done;
