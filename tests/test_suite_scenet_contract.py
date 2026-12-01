@@ -77,7 +77,9 @@ class SharedSceNetContract(unittest.TestCase):
         self.assertNotIn("suite_net_release(&g_net.owner)",block)
 
     def test_pool_create_failure_balances_base_owner_only(self):
-        opened=SOURCE.split("suite_scenet_result suite_scenet_ps5_open(",1)[1]
+        opened=SOURCE.split("static suite_scenet_result open_internal(",1)[1].split(
+            "suite_scenet_result suite_scenet_ps5_open(void)",1
+        )[0]
         failed=opened.split("if (g_net.pool_id < 0)",1)[1].split(
             "return SUITE_SCENET_OK",1
         )[0]
@@ -100,7 +102,9 @@ class SharedSceNetContract(unittest.TestCase):
             "g_net.close_failure = SUITE_SCENET_TERM_FAILED",
             close,
         )
-        opened=SOURCE.split("suite_scenet_result suite_scenet_ps5_open(",1)[1]
+        opened=SOURCE.split("static suite_scenet_result open_internal(",1)[1].split(
+            "suite_scenet_result suite_scenet_ps5_open(void)",1
+        )[0]
         pool_rollback=opened.split("if (g_net.pool_id < 0)",1)[1].split(
             "return SUITE_SCENET_OK",1
         )[0]
@@ -140,6 +144,19 @@ class SharedSceNetContract(unittest.TestCase):
         header = HEADER
         self.assertIn("suite_scenet_ps5_init_raw", header)
         self.assertIn("suite_scenet_ps5_require_term_raw", header)
+
+    def test_exact_init_is_checked_before_pool_creation(self):
+        opened=SOURCE.split("static suite_scenet_result open_internal(",1)[1].split(
+            "suite_scenet_result suite_scenet_ps5_open(void)",1
+        )[0]
+        owner_init=SOURCE.split("static int owner_init(",1)[1].split(
+            "static int owner_term(",1
+        )[0]
+        self.assertIn("g->init_raw != g->init_expected_raw", owner_init)
+        acquire=opened.index("suite_net_acquire(&g_net.owner)")
+        pool_create=opened.index('g_net.pool_create("nanosuite", SUITE_SCENET_POOL_BYTES, 0)')
+        self.assertLess(acquire,pool_create)
+        self.assertIn("suite_scenet_ps5_open_exact(", HEADER)
 
     def test_terminal_failure_blocks_later_raw_qualification(self):
         init_raw=SOURCE.split("int suite_scenet_ps5_init_raw(",1)[1].split(
