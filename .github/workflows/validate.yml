@@ -461,6 +461,8 @@ jobs:
             src/dns_upstream.c src/dns_request.c src/dns_engine.c tests/test_dns_engine.c
           ASAN_OPTIONS=detect_leaks=1 ./build/test_dns_engine_san
           ! grep -Eq 'sceNetInit|sceNetTerm|resident\.lock|sigaction\(' src/dns_engine.c
+          ! grep -Fq '(void)pthread_mutex_destroy' src/dns_engine.c
+          grep -Fq 'if (pthread_mutex_destroy(&(*engine)->listener_lock) != 0)' src/dns_engine.c
           cc -Wall -Wextra -Werror -std=c11 -O1 -g \
             -fsanitize=address,undefined -fno-omit-frame-pointer -pthread \
             -Isrc -o build/test_suite_dns_bridge_san \
