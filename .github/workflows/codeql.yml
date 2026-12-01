@@ -60,6 +60,7 @@ jobs:
           grep -rl 'packages.microsoft.com' /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y clang-18 lld-18
+          test "$(git -C .codeql-sdk rev-parse HEAD)" = "4122b714c7e7a9449d403812b9d640bf7a55af3f"
           make -C .codeql-sdk DESTDIR="$RUNNER_TEMP/ps5-sdk" clean install
           echo "PS5_PAYLOAD_SDK=$RUNNER_TEMP/ps5-sdk" >> "$GITHUB_ENV"
 
