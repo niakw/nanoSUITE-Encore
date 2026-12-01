@@ -39,6 +39,8 @@ runtime_main (validated Firewall orchestration, transformed)
         +-- dns_upstream
 ```
 
+The pool size remains exactly 64 KiB because that is the nanoDNS 13.60 source/console requirement. The integrated Firewall HTTPS transport creates no second SceNet pool; it uses BSD sockets and the system resolver under the same process-level SceNet lifecycle. nanoSUITE therefore does not guess a larger pool size before hardware evidence. Console qualification must explicitly exercise the DNS listeners and the optional HTTPS updater concurrently and prove that the shared 64 KiB pool remains sufficient.
+
 ## Legacy resident admission
 
 Before opening the suite log or touching configuration/network state, nanoSUITE checks the standalone parent lock files:
