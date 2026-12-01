@@ -57,6 +57,7 @@ jobs:
           grep -Fq 'log=/data/nanosuite/nanosuite.log' policy/nanodns4096.ini
           ! grep -Fq '/data/nanodns/' policy/nanodns4096.ini
           test "$(git -C firewall rev-parse HEAD)" = "f46893df0efabc1d93ce98b373a76e7d85f320cd"
+          test "$(git -C sdk rev-parse HEAD)" = "4122b714c7e7a9449d403812b9d640bf7a55af3f"
           grep -Fq '.global sceNetInit' sdk/sce_stubs/libSceNet.c
           grep -Fq '.global sceNetTerm' sdk/sce_stubs/libSceNet.c
           grep -Fq '.global sceNetPoolCreate' sdk/sce_stubs/libSceNet.c
