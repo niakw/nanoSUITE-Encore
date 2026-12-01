@@ -53,7 +53,7 @@ class InstallTreeAuditTests(unittest.TestCase):
             "firewall_validated_release_sha":
                 "f46893df0efabc1d93ce98b373a76e7d85f320cd",
             "firewall_integration_source_sha":
-                "f46893df0efabc1d93ce98b373a76e7d85f320cd",
+                "a6da4a5b90b8733bad747afda3ab817f6415b5f0",
             "dns_validated_release_sha":
                 "41e0867ff935b9effff071a86b98d5708850db29",
             "dns_integration_source_sha":
