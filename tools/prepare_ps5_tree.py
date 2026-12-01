@@ -300,8 +300,10 @@ def patch_runtime_main(firewall: Path) -> None:
     )
     config_load_marker = (
         "    if (nf_ps5_load_policy(NF_PS5_CONFIG_PATH, &policy) != 0) {\n"
-        "        nf_ps5_lock_release(&lock_fd);\n"
+        "        puts(\"[nanofirewall] ERROR stage=startup result=CONFIGURATION_REJECTED backend=not-started filter=NOT_ACTIVE exit=2\");\n"
+        "        nf_firewall_policy_free(&policy);\n"
         "        nf_log_close();\n"
+        "        nf_ps5_lock_release(&lock_fd);\n"
         "        return 2;\n"
         "    }\n"
     )
