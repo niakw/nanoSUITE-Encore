@@ -387,6 +387,61 @@ def patch_runtime_main(firewall: Path) -> None:
     )
     text = replace_once(text, start_marker, start_block, "DNS startup injection")
 
+    dump_start_old = (
+        "    int sce_dump_active=0;\n"
+        "    if(g_running&&result==NF_PACKET_RUNTIME_OK&&\n"
+        "       policy->runtime.mode==NF_MODE_ALLOW_INTERNET_EXCEPT&&!selective_route_active)\n"
+        "        sce_dump_active=nf_sce_net_dump_start()==0;\n"
+    )
+    dump_start_new = (
+        "    int sce_dump_active=0;\n"
+        "    if(g_running&&result==NF_PACKET_RUNTIME_OK&&\n"
+        "       policy->runtime.mode==NF_MODE_ALLOW_INTERNET_EXCEPT&&!selective_route_active){\n"
+        "        int dump_rc=nf_sce_net_dump_start();\n"
+        "        if(dump_rc==0)sce_dump_active=1;\n"
+        "        else if(nf_sce_net_dump_shared_scenet_compromised()){\n"
+        "            nf_log_puts(\"[nanosuite] SCE_NET_DUMP_PROBE owner=COMPROMISED; packet runtime retained fail-closed\");\n"
+        "            result=NF_PACKET_RUNTIME_COMPROMISED;\n"
+        "        }\n"
+        "    }\n"
+    )
+    text = replace_once(
+        text, dump_start_old, dump_start_new,
+        "dump observer shared-owner startup gate",
+    )
+
+    dump_stop_old = (
+        "    if(sce_dump_active){\n"
+        "        nf_sce_net_dump_poll(&backend.table);\n"
+        "        nf_sce_net_dump_stop();\n"
+        "        sce_dump_active=0;\n"
+        "    }\n"
+    )
+    dump_stop_new = (
+        "    if(sce_dump_active){\n"
+        "        nf_sce_net_dump_poll(&backend.table);\n"
+        "        nf_sce_net_dump_stop();\n"
+        "        sce_dump_active=0;\n"
+        "    }\n"
+        "    if(nf_sce_net_dump_shared_scenet_compromised()){\n"
+        "        nf_log_puts(\"[nanosuite] SCE_NET_DUMP_PROBE shutdown-owner=COMPROMISED; firewall restore forbidden\");\n"
+        "        result=NF_PACKET_RUNTIME_COMPROMISED;\n"
+        "    }\n"
+    )
+    text = replace_once(
+        text, dump_stop_old, dump_stop_new,
+        "dump observer shared-owner shutdown gate",
+    )
+
+    text = replace_once(
+        text,
+        "        int route_cleanup_ok=1;\n",
+        "        int route_cleanup_ok=!nf_sce_net_dump_shared_scenet_compromised();\n"
+        "        if(!route_cleanup_ok)\n"
+        "            nf_log_puts(\"[nanosuite] shutdown: dump SceNet ownership compromised; route/IPFW restoration retained\");\n",
+        "stalled updater dump ownership gate",
+    )
+
     update_start_old = (
         "    /* Exactly one startup attempt, only after the local plan is active and verified. */\n"
         "    if(g_running&&result==NF_PACKET_RUNTIME_OK&&policy->domain_database_loaded&&nf_db_mode_supported(policy->runtime.mode)) {\n"
