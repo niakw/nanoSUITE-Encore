@@ -110,7 +110,7 @@ The transformed Firewall source is also run through the parent nanoFIREWALL Pyth
 
 A stale **unlocked** legacy lock file is accepted; nanoSUITE checks the kernel record-lock state rather than treating file existence as a running process. The same read-only probe runs periodically while nanoSUITE is resident. If a standalone parent becomes active later, the suite publishes a compromised state and retains the current protective Firewall/route state instead of performing a concurrent normal restore.
 
-DNS is never allowed to upgrade a failed Firewall to global `VERIFIED`. The observed AuthID is informational only: a different or unreadable value does not block DNS. Actual DNS capability is proven by acquiring the shared lease and successfully bringing up the IPv4 loopback listener; credentials are never rewritten.
+DNS is never allowed to upgrade a failed Firewall to global `VERIFIED`. The observed AuthID is informational only: a different or unreadable value does not block DNS. Actual DNS capability is proven by acquiring the shared lease and successfully bringing up the IPv4 loopback listener; credentials are never rewritten. DNS `VERIFIED` is an internal component-readiness claim only; it does **not** prove that the PS5 system resolver is configured to `127.0.0.1` or that every application uses that resolver. Console qualification therefore includes a protected lookup through the console/system resolver path after loopback DNS is configured.
 
 ### Fail-closed shutdown
 
