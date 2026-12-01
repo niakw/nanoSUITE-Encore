@@ -16,6 +16,7 @@ from pathlib import Path
 
 
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
+HEX64 = re.compile(r"^[0-9a-f]{64}$")
 EXPECTED_PS5_SDK_SHA = "4122b714c7e7a9449d403812b9d640bf7a55af3f"
 
 
@@ -256,6 +257,13 @@ def audit_tree(
                 f"build-manifest.json: {key}={manifest.get(key)!r}, "
                 f"expected {expected!r}"
             )
+
+    lock_digest = manifest.get("components_lock_sha256")
+    if not isinstance(lock_digest, str) or not HEX64.fullmatch(lock_digest):
+        fail(
+            "build-manifest.json: invalid 64-hex SHA for "
+            f"components_lock_sha256: {lock_digest!r}"
+        )
 
     for key in (
         "suite_source_sha",
