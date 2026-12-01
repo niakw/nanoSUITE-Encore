@@ -69,6 +69,73 @@ static void test_custom_profile(void) {
     suite_dns_config_release(&cfg);
 }
 
+static void test_network_profile_bounds(void) {
+    suite_dns_config cfg = {0};
+
+    static const char wildcard_bind[] =
+        "[general]\n"
+        "bind=0.0.0.0\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, wildcard_bind, sizeof(wildcard_bind) - 1) != 0);
+    suite_dns_config_release(&cfg);
+
+    static const char lan_bind[] =
+        "[general]\n"
+        "bind=192.168.1.10\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, lan_bind, sizeof(lan_bind) - 1) != 0);
+    suite_dns_config_release(&cfg);
+
+    static const char loopback_bind[] =
+        "[general]\n"
+        "bind=127.0.0.2\n"
+        "bind6=::1\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, loopback_bind, sizeof(loopback_bind) - 1) == 0);
+    assert(strcmp(cfg.bind_text, "127.0.0.2") == 0);
+    assert(cfg.bind6_enabled);
+    suite_dns_config_release(&cfg);
+
+    static const char external_bind6[] =
+        "[general]\n"
+        "bind6=2001:db8::1\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, external_bind6, sizeof(external_bind6) - 1) != 0);
+    suite_dns_config_release(&cfg);
+
+    static const char bad_upstream[] =
+        "[upstream]\n"
+        "server=999.999.999.999\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, bad_upstream, sizeof(bad_upstream) - 1) != 0);
+    suite_dns_config_release(&cfg);
+
+    static const char timeout_low[] =
+        "[upstream]\n"
+        "server=1.1.1.1\n"
+        "timeout_ms=49\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, timeout_low, sizeof(timeout_low) - 1) != 0);
+    suite_dns_config_release(&cfg);
+
+    static const char timeout_high[] =
+        "[upstream]\n"
+        "server=1.1.1.1\n"
+        "timeout_ms=2001\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, timeout_high, sizeof(timeout_high) - 1) != 0);
+    suite_dns_config_release(&cfg);
+
+    static const char timeout_bounds[] =
+        "[upstream]\n"
+        "server=1.1.1.1\n"
+        "timeout_ms=2000\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, timeout_bounds, sizeof(timeout_bounds) - 1) == 0);
+    assert(cfg.timeout_ms == SUITE_DNS_MAX_TIMEOUT_MS);
+    suite_dns_config_release(&cfg);
+}
+
 static void test_standard_profile_deduplicates_all_mandatory_rules(void) {
     FILE *fp = fopen("policy/nanodns4096.ini", "rb");
     assert(fp);
@@ -155,6 +222,7 @@ static void test_file_loader_rejects_aliasing(void) {
 int main(void) {
     test_defaults();
     test_custom_profile();
+    test_network_profile_bounds();
     test_standard_profile_deduplicates_all_mandatory_rules();
     test_mandatory_cannot_be_excepted_or_remapped();
     test_file_loader_rejects_aliasing();
