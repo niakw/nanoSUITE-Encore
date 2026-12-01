@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "suite_project": "niakw/nanoSUITE-Encore",
+  "target": "PS5",
+  "initial_firmware_evidence": "13.60",
+  "components": {
+    "firewall": {
+      "repository": "niakw/nanoFIREWALL-Encore",
+      "release_tag": "v0.1.1",
+      "validated_release_sha": "f46893df0efabc1d93ce98b373a76e7d85f320cd",
+      "integration_source_sha": "f46893df0efabc1d93ce98b373a76e7d85f320cd",
+      "artifact": "nanoFirewall-Encore-v0.1.1-PS5-13.60.zip",
+      "artifact_sha256": "ffd10be91bcdedba409611be05556f38ca119761252c73012114155108aa604c",
+      "license": "GPL-3.0"
+    },
+    "dns": {
+      "repository": "niakw/nanoDNS-Encore",
+      "release_tag": "v0.4-13.60.4",
+      "validated_release_sha": "41e0867ff935b9effff071a86b98d5708850db29",
+      "integration_source_sha": "697e8f7c362954353ea2275dd1bde907c54d19c7",
+      "artifact": "nanodns-13.60-v0.4-13.60.4-install.zip",
+      "artifact_sha256": "a4d4fb2bf52b3fd91dc71ddff973f59d1edd4af420bee9bbfb9bc9a7ac0b7155",
+      "license": "GPL-3.0",
+      "note": "integration source is ahead of the validated release; nanoSUITE inherits no hardware qualification from that delta"
+    }
+  }
+}

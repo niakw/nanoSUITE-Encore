@@ -1,0 +1,29 @@
+name: Validate integration core
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and run lifecycle contracts
+        run: make test
+      - name: Compile with sanitizers
+        run: |
+          mkdir -p build
+          cc -Wall -Wextra -Werror -std=c11 -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Isrc -o build/test_suite_lifecycle_san \
+            src/suite_lifecycle.c tests/test_suite_lifecycle.c
+          ASAN_OPTIONS=detect_leaks=1 ./build/test_suite_lifecycle_san
+      - name: Ensure no release claim exists yet
+        run: |
+          grep -q "No public release yet" README.md
+          ! test -e .github/workflows/publish-release.yml

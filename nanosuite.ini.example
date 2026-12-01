@@ -1,0 +1,24 @@
+# nanoSUITE Encore unified configuration example
+# No PS5 release exists yet. Values document the intended adapter contract.
+
+[suite]
+# strict = firewall is the primary protection gate; DNS may degrade/retry
+# without tearing down an already-verified firewall.
+mode=strict
+heartbeat_ms=2000
+reconcile_ms=250
+
+[firewall]
+# Initial integration target: the v0.1.1 native-selective policy.
+mode=allow_internet_except
+debug=0
+
+[dns]
+enabled=1
+# One suite-owned DNS profile path. The standalone nanoDNS paths are not
+# intended to be read concurrently by the integrated runtime.
+profile=/data/nanosuite/nanodns4096.ini
+bind=127.0.0.1
+bind6=::1
+timeout_ms=1500
+debug=0
