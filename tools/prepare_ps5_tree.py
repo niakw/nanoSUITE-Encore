@@ -10,6 +10,7 @@ import subprocess
 from pathlib import Path
 
 FIREWALL_SHA = "f46893df0efabc1d93ce98b373a76e7d85f320cd"
+PS5_SDK_SHA = "4122b714c7e7a9449d403812b9d640bf7a55af3f"
 
 SUITE_FILES = [
     "component_api.h",
@@ -749,12 +750,24 @@ def patch_shared_scenet_backends(firewall: Path) -> None:
 
 
 def write_manifest(suite: Path, firewall: Path) -> None:
+    lock = json.loads((suite / "COMPONENTS.lock").read_text(encoding="utf-8"))
+    firewall_component = lock["components"]["firewall"]
+    dns_component = lock["components"]["dns"]
+    if firewall_component["integration_source_sha"] != FIREWALL_SHA:
+        fail("COMPONENTS.lock Firewall integration pin does not match transform")
     manifest = {
-        "schema": 1,
-        "firewall_base_sha": FIREWALL_SHA,
+        "schema": 2,
         "suite_source_sha": git_head(suite),
-        "integration": "single-elf-dns-worker-v1",
+        "firewall_validated_release_sha": firewall_component["validated_release_sha"],
+        "firewall_integration_source_sha": firewall_component["integration_source_sha"],
+        "dns_validated_release_sha": dns_component["validated_release_sha"],
+        "dns_integration_source_sha": dns_component["integration_source_sha"],
+        "ps5_sdk_sha": PS5_SDK_SHA,
+        "integration": "single-elf-shared-scenet-dns-worker-suite-status-v2",
         "runtime_root": "/data/nanosuite",
+        "public_status": "/data/nanosuite/status.bin",
+        "primary_log": "/data/nanosuite/nanosuite.log",
+        "singleton_lock": "/data/nanosuite/nanosuite.lock",
     }
     out = firewall / "nanosuite-build-manifest.json"
     out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
