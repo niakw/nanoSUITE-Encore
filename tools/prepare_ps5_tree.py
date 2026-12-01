@@ -709,7 +709,11 @@ def patch_runtime_main(firewall: Path) -> None:
         text,
         "    nf_ps5_status_remove(&app.status);\n    nf_reject_log_close();\n",
         "    if(g_suite_status_ready){suite_status_ps5_remove(&g_suite_status);g_suite_status_ready=0;}\n"
-        "    if(suite_scenet_finalize(\"NORMAL_RUNTIME_RETURN\")!=0&&exit_code==0)\n        exit_code=16;\n\n    nf_ps5_status_remove(&app.status);\n    nf_reject_log_close();\n",
+        "    if(suite_scenet_finalize(\"NORMAL_RUNTIME_RETURN\")!=0&&\n"
+        "       exit_code!=NF_EXIT_SUITE_DNS_STALLED)\n"
+        "        exit_code=16;\n\n"
+        "    nf_ps5_status_remove(&app.status);\n"
+        "    nf_reject_log_close();\n",
         "shared SceNet normal shutdown",
     )
 
