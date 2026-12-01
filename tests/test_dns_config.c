@@ -189,6 +189,30 @@ static void test_strict_profile_rejection(void) {
         &cfg, bad_exception, sizeof(bad_exception) - 1) != 0);
     suite_dns_config_release(&cfg);
 
+    static const char duplicate_upstream[] =
+        "[upstream]\n"
+        "server=1.1.1.1\n"
+        "server=1.1.1.1\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, duplicate_upstream, sizeof(duplicate_upstream) - 1) != 0);
+    suite_dns_config_release(&cfg);
+
+    static const char duplicate_override[] =
+        "[overrides]\n"
+        "example.org=1.2.3.4\n"
+        "example.org=5.6.7.8\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, duplicate_override, sizeof(duplicate_override) - 1) != 0);
+    suite_dns_config_release(&cfg);
+
+    static const char duplicate_exception[] =
+        "[exceptions]\n"
+        "allowed.example\n"
+        "allowed.example\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, duplicate_exception, sizeof(duplicate_exception) - 1) != 0);
+    suite_dns_config_release(&cfg);
+
     static const char embedded_nul[] = {
         '[','g','e','n','e','r','a','l',']','\n',
         'b','i','n','d','=','1','2','7','.','0','.','0','.','1','\n',
