@@ -1254,6 +1254,44 @@ def main() -> None:
         for forbidden in forbidden_calls:
             if forbidden in generated:
                 fail(f"{relative}: direct SceNet lifecycle call remains: {forbidden}")
+        if "(void)suite_scenet_ps5_client_release" in generated:
+            fail(f"{relative}: shared SceNet release result is ignored")
+
+    dump_source = (firewall / "src" / "sce_net_dump_ps5.c").read_text(
+        encoding="utf-8"
+    )
+    dump_header = (firewall / "src" / "sce_net_dump_ps5.h").read_text(
+        encoding="utf-8"
+    )
+    for required in (
+        "g_dump_shared_scenet_compromised=1",
+        "nf_sce_net_dump_shared_scenet_compromised(void)",
+        "ownership=RETAINED",
+    ):
+        if required not in dump_source:
+            fail(f"dump observer shared-owner contract missing: {required}")
+    if "nf_sce_net_dump_shared_scenet_compromised(void);" not in dump_header:
+        fail("dump observer shared-owner query declaration missing")
+    for required in (
+        "nf_sce_net_dump_shared_scenet_compromised()",
+        "SCE_NET_DUMP_PROBE owner=COMPROMISED",
+        "SCE_NET_DUMP_PROBE shutdown-owner=COMPROMISED",
+        "dump SceNet ownership compromised; route/IPFW restoration retained",
+    ):
+        if required not in runtime:
+            fail(f"packet runtime dump compromise propagation missing: {required}")
+
+    native_generated = (
+        firewall / "src" / "native_selective_route_ps5.c"
+    ).read_text(encoding="utf-8")
+    if "native-selective recovery shared-scenet release=FAILED" not in native_generated:
+        fail("native recovery can hide shared SceNet release failure")
+
+    sony_generated = (firewall / "src" / "sony_adapter.c").read_text(
+        encoding="utf-8"
+    )
+    if "sony-adapter shared-scenet release=FAILED" not in sony_generated:
+        fail("Sony adapter rollback can hide shared SceNet release failure")
 
     shared = (firewall / "src" / "nanosuite" / "suite_scenet_ps5.c").read_text(
         encoding="utf-8"
