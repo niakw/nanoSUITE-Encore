@@ -69,7 +69,7 @@ static void test_verified_start_and_clean_stop(const char *profile) {
 
     reset_fakes();
     suite_dns_supervisor_init(
-        &supervisor, profile, 0, 1, 1, &fake_ops);
+        &supervisor, profile, 0, 1, &fake_ops);
 
     assert(suite_dns_supervisor_start(&supervisor) == 0);
     assert(acquire_calls == 1);
@@ -97,7 +97,7 @@ static void test_lease_failure_latches_compromise(const char *profile) {
     reset_fakes();
     acquire_result = SUITE_SCENET_BAD_STATE;
     suite_dns_supervisor_init(
-        &supervisor, profile, 0, 1, 1, &fake_ops);
+        &supervisor, profile, 0, 1, &fake_ops);
 
     assert(suite_dns_supervisor_start(&supervisor) == -1);
     assert(acquire_calls == 1);
@@ -124,7 +124,7 @@ static void test_release_failure_latches_and_preserves_lease(const char *profile
 
     reset_fakes();
     suite_dns_supervisor_init(
-        &supervisor, profile, 0, 1, 1, &fake_ops);
+        &supervisor, profile, 0, 1, &fake_ops);
     assert(suite_dns_supervisor_start(&supervisor) == 0);
 
     release_result = SUITE_SCENET_BAD_STATE;
@@ -146,22 +146,14 @@ static void test_release_failure_latches_and_preserves_lease(const char *profile
     assert(release_calls == 1);
 }
 
-static void test_disabled_and_unprivileged_never_acquire(const char *profile) {
+static void test_disabled_never_acquires(const char *profile) {
     suite_dns_supervisor supervisor;
 
     reset_fakes();
     suite_dns_supervisor_init(
-        &supervisor, profile, 0, 0, 1, &fake_ops);
+        &supervisor, profile, 0, 0, &fake_ops);
     assert(suite_dns_supervisor_start(&supervisor) == 0);
     assert(suite_dns_supervisor_tick(&supervisor) == 0);
-    assert(suite_dns_supervisor_stop(&supervisor) == 0);
-    assert(acquire_calls == 0);
-    assert(release_calls == 0);
-
-    suite_dns_supervisor_init(
-        &supervisor, profile, 0, 1, 0, &fake_ops);
-    assert(suite_dns_supervisor_start(&supervisor) == 1);
-    assert(suite_dns_supervisor_tick(&supervisor) == 1);
     assert(suite_dns_supervisor_stop(&supervisor) == 0);
     assert(acquire_calls == 0);
     assert(release_calls == 0);
@@ -176,7 +168,7 @@ int main(void) {
     test_verified_start_and_clean_stop(profile);
     test_lease_failure_latches_compromise(profile);
     test_release_failure_latches_and_preserves_lease(profile);
-    test_disabled_and_unprivileged_never_acquire(profile);
+    test_disabled_never_acquires(profile);
 
     assert(unlink(profile) == 0);
     puts("dns supervisor tests: OK");
