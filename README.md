@@ -57,7 +57,7 @@ The transformed Firewall source is also run through the parent nanoFIREWALL Pyth
 | Multiple network lifecycles | **One SceNet Init/Term with explicit client leases** |
 | nanoDNS owns a separate SceNet pool | **One shared socket pool** |
 | Independent lifecycle state | **Explicit component state + global status** |
-| Firewall and DNS shutdown independently | **DNS drain → DNS lease release → Firewall restore → pool destroy → SceNet Term** |
+| Firewall and DNS shutdown independently | **Updater join/release → DNS drain/release → Firewall restore → pool destroy → SceNet Term** |
 | 1,719 mandatory masks may also be loaded dynamically | **Compiled mandatory policy; duplicate profile entries are skipped in RAM** |
 | DNS timeout can occupy its resident loop | **Dedicated DNS worker; Firewall reconciliation remains independent** |
 
@@ -109,7 +109,9 @@ DNS is never allowed to upgrade a failed Firewall to global `VERIFIED`.
 Normal shutdown is ordered:
 
 ```text
-DNS worker stop/drain
+Firewall HTTPS updater stop/join
+  -> updater SceNet lease release
+  -> DNS worker stop/drain
   -> DNS SceNet lease release
   -> public suite status removal
   -> native selective carriers/routes restore
@@ -120,7 +122,7 @@ DNS worker stop/drain
   -> one final sceNetTerm
 ```
 
-If DNS worker teardown or its SceNet lease release is not proven, nanoSUITE **does not proceed with normal Firewall restoration or SceNet termination**. This applies to both the packet runtime and the `no_internet` route-isolation fallback. The fail-closed network state and any unresolved SceNet ownership are intentionally retained for process-exit/recovery instead of being silently reopened.
+If the Firewall HTTPS updater is still blocked in native resolver/network code, its lease is retained and DNS is deliberately left alive until the terminal process exit; nanoSUITE never terminates shared SceNet underneath that thread. After a clean updater join, if DNS worker teardown or its SceNet lease release is not proven, nanoSUITE **does not proceed with normal Firewall restoration or SceNet termination**. This applies to both the packet runtime and the `no_internet` route-isolation fallback. The fail-closed network state and any unresolved SceNet ownership are intentionally retained for process-exit/recovery instead of being silently reopened.
 
 ## Filesystem layout
 
