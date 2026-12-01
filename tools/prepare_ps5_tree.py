@@ -12,6 +12,7 @@ from pathlib import Path
 FIREWALL_SHA = "f46893df0efabc1d93ce98b373a76e7d85f320cd"
 DNS_INTEGRATION_SHA = "697e8f7c362954353ea2275dd1bde907c54d19c7"
 PS5_SDK_SHA = "4122b714c7e7a9449d403812b9d640bf7a55af3f"
+BEARSSL_SHA = "7bea48e5e850ab4cafbe68d3765cdaba13a86d6f"
 
 SUITE_FILES = [
     "component_api.h",
@@ -1349,6 +1350,7 @@ def write_manifest(suite: Path, firewall: Path) -> None:
         "dns_validated_release_sha": dns_component["validated_release_sha"],
         "dns_integration_source_sha": dns_component["integration_source_sha"],
         "ps5_sdk_sha": PS5_SDK_SHA,
+        "bearssl_sha": BEARSSL_SHA,
         "integration": "single-elf-shared-scenet-dns-worker-suite-status-v2",
         "runtime_root": "/data/nanosuite",
         "public_status": "/data/nanosuite/status.bin",
