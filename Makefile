@@ -10,6 +10,7 @@ NET_OWNER_TEST := $(BUILD_DIR)/test_suite_net_owner
 DNS_CONFIG_TEST := $(BUILD_DIR)/test_dns_config
 DNS_REQUEST_TEST := $(BUILD_DIR)/test_dns_request
 DNS_ENGINE_TEST := $(BUILD_DIR)/test_dns_engine
+SUITE_STATUS_TEST := $(BUILD_DIR)/test_suite_status
 DNS_BRIDGE_TEST := $(BUILD_DIR)/test_suite_dns_bridge
 SUITE_CONFIG_TEST := $(BUILD_DIR)/test_suite_config
 
@@ -44,6 +45,9 @@ $(DNS_REQUEST_TEST): src/dns_request.c src/dns_request.h src/dns_config.c src/dn
 $(DNS_ENGINE_TEST): src/dns_engine.c src/dns_engine.h src/dns_request.c src/dns_request.h src/dns_config.c src/dns_config.h src/dns_upstream.c src/dns_upstream.h src/dns_wire.c src/dns_wire.h src/dns_policy.c src/dns_policy.h src/dns_mask.h src/generated/dns_mandatory_masks.inc tests/test_dns_engine.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -pthread -Isrc -o $@ src/dns_policy.c src/dns_config.c src/dns_wire.c src/dns_upstream.c src/dns_request.c src/dns_engine.c tests/test_dns_engine.c
 
+$(SUITE_STATUS_TEST): src/suite_status_wire.c src/suite_status_wire.h src/suite_status_ps5.c src/suite_status_ps5.h tests/test_suite_status.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -Isrc -o $@ src/suite_status_wire.c src/suite_status_ps5.c tests/test_suite_status.c
+
 $(DNS_BRIDGE_TEST): src/suite_dns_bridge.c src/suite_dns_bridge.h src/dns_engine.c src/dns_engine.h src/dns_request.c src/dns_request.h src/dns_config.c src/dns_config.h src/dns_upstream.c src/dns_upstream.h src/dns_wire.c src/dns_wire.h src/dns_policy.c src/dns_policy.h src/dns_mask.h src/generated/dns_mandatory_masks.inc tests/test_suite_dns_bridge.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -pthread -Isrc -o $@ src/dns_policy.c src/dns_config.c src/dns_wire.c src/dns_upstream.c src/dns_request.c src/dns_engine.c src/suite_dns_bridge.c tests/test_suite_dns_bridge.c
 
@@ -56,7 +60,7 @@ generate:
 check-generated:
 	python3 tools/generate_dns_policy.py --check
 
-test: check-generated $(LIFECYCLE_TEST) $(DNS_POLICY_TEST) $(DNS_WIRE_TEST) $(DNS_UPSTREAM_TEST) $(NET_OWNER_TEST) $(DNS_CONFIG_TEST) $(DNS_REQUEST_TEST) $(DNS_ENGINE_TEST) $(DNS_BRIDGE_TEST) $(SUITE_CONFIG_TEST)
+test: check-generated $(LIFECYCLE_TEST) $(DNS_POLICY_TEST) $(DNS_WIRE_TEST) $(DNS_UPSTREAM_TEST) $(NET_OWNER_TEST) $(DNS_CONFIG_TEST) $(DNS_REQUEST_TEST) $(DNS_ENGINE_TEST) $(SUITE_STATUS_TEST) $(DNS_BRIDGE_TEST) $(SUITE_CONFIG_TEST)
 	./$(LIFECYCLE_TEST)
 	./$(DNS_POLICY_TEST)
 	./$(DNS_WIRE_TEST)
