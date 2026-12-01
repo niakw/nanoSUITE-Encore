@@ -30,6 +30,10 @@ jobs:
           ! grep -R -E 'c->net_init\(\)|s->net_init\(\)|g_dump\.net_init\(\)|a->net_init\(\)' .transform-firewall/src/{route_containment_ps5.c,native_selective_route_ps5.c,sce_net_dump_ps5.c,sony_adapter.c}
           ! grep -R -E 'c->net_term\(\)|s->net_term\(\)|g_dump\.net_term\(\)|a->net_term\(\)' .transform-firewall/src/{route_containment_ps5.c,native_selective_route_ps5.c,sce_net_dump_ps5.c,sony_adapter.c}
           grep -Fq 'reason=PROFILE_FALLBACK' .transform-firewall/src/runtime_main.c
+          grep -Fq 'int suite_dns_last = suite_dns_enabled ? 1 : 0;' .transform-firewall/src/runtime_main.c
+          ! grep -Fq 'int suite_dns_last = -99;' .transform-firewall/src/runtime_main.c
+          grep -Fq '_Static_assert(NF_STATE_VERIFIED == SUITE_STATUS_FIREWALL_STATE_VERIFIED' .transform-firewall/src/runtime_main.c
+          grep -Fq '_Static_assert(NF_STATUS_POLICY_NATIVE_SELECTIVE_V1 == SUITE_STATUS_FIREWALL_ASSURANCE_NATIVE_SELECTIVE_V1' .transform-firewall/src/runtime_main.c
           python3 - <<'PY'
           from pathlib import Path
 
