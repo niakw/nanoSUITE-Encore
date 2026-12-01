@@ -1232,6 +1232,35 @@ def main() -> None:
        "suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DNS)" in runtime:
         fail("runtime_main must not bypass DNS supervisor lease ownership")
 
+    main_function = runtime.split("int main(void) {", 1)[1]
+    suite_lock_at = main_function.index("nf_ps5_lock_acquire(NF_PS5_LOCK_PATH")
+    legacy_guard_at = main_function.index("suite_legacy_residents_probe(&legacy_path)")
+    log_open_at = main_function.index("nf_log_open(")
+    privilege_at = main_function.index("suite_ps5_prepare_network_privileges()")
+    scenet_open_at = main_function.index("suite_scenet_ps5_open()")
+    if not (
+        suite_lock_at < legacy_guard_at < log_open_at <
+        privilege_at < scenet_open_at
+    ):
+        fail(
+            "legacy resident guard must run after suite singleton but before "
+            "log/config/network side effects"
+        )
+    legacy_guard_source = (
+        firewall / "src" / "nanosuite" / "suite_legacy_guard.c"
+    ).read_text(encoding="utf-8")
+    for required in (
+        'open(path, O_RDWR | O_NOFOLLOW | O_NONBLOCK)',
+        "fcntl(fd, F_GETLK, &probe)",
+        "st.st_nlink != 1",
+        "errno == ENOENT ? SUITE_LEGACY_CLEAR",
+    ):
+        if required not in legacy_guard_source:
+            fail(f"legacy resident guard contract missing: {required}")
+    for forbidden in ("O_CREAT", "F_SETLK", "unlink(", "remove("):
+        if forbidden in legacy_guard_source:
+            fail(f"legacy resident guard has side effect: {forbidden}")
+
     packet_dns_stop_at = runtime.index("suite_dns_supervisor_stop(&suite_dns)")
     packet_route_restore_at = runtime.index(
         "nf_native_selective_route_ps5_restore(&native_selective)",
