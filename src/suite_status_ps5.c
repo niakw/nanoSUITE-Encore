@@ -72,7 +72,7 @@ int suite_status_ps5_publish(
     const suite_status_record *record) {
     uint8_t wire[SUITE_STATUS_WIRE_SIZE];
     suite_status_record copy;
-    char temp[128];
+    char temp[128] = {0};
     int dfd=-1,fd=-1,rc=-1;
 
     if(!ctx||!record)return -1;
@@ -109,7 +109,8 @@ int suite_status_ps5_publish(
 
 done:
     if(fd>=0)(void)close(fd);
-    if(rc!=0&&dfd>=0)(void)unlinkat(dfd,temp,0);
+    if(rc!=0&&dfd>=0&&temp[0])
+        (void)unlinkat(dfd,temp,0);
     if(dfd>=0)(void)close(dfd);
     return rc;
 }
