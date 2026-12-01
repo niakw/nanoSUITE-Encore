@@ -130,7 +130,7 @@ def patch_makefile(firewall: Path) -> None:
         "BUILD_SHA := $(shell git rev-parse HEAD)\n",
         "BUILD_SHA := $(shell git rev-parse HEAD)\n"
         "SUITE_BUILD_SHA ?= unknown\n"
-        f"BEARSSL_BUILD_SHA ?= {BEARSSL_SHA}\n",
+        f"BEARSSL_BUILD_SHA := {BEARSSL_SHA}\n",
         "suite build sha",
     )
 
