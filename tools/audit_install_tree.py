@@ -155,6 +155,7 @@ def audit_tree(tree: Path, expected_suite_sha: str | None = None) -> None:
         "public_status": "/data/nanosuite/status.bin",
         "primary_log": "/data/nanosuite/nanosuite.log",
         "singleton_lock": "/data/nanosuite/nanosuite.lock",
+        "bearssl_sha": "7bea48e5e850ab4cafbe68d3765cdaba13a86d6f",
     }
     for key, expected in expected_manifest.items():
         if manifest.get(key) != expected:
@@ -170,6 +171,7 @@ def audit_tree(tree: Path, expected_suite_sha: str | None = None) -> None:
         "dns_validated_release_sha",
         "dns_integration_source_sha",
         "ps5_sdk_sha",
+        "bearssl_sha",
     ):
         value = manifest.get(key)
         if not isinstance(value, str) or not HEX40.fullmatch(value):
