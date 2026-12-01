@@ -1567,7 +1567,7 @@ def main() -> None:
     )
     privilege_at = main_function.index("suite_ps5_inspect_authid(&suite_observed_authid)")
     scenet_open_at = main_function.index("suite_scenet_result net_rc=")
-    dns_abi_at = main_function.index("dns-scenet-abi=UNQUALIFIED")
+    dns_abi_at = main_function.index("INIT0_TERM0_PREPOOL")
     first_runtime_at = min(
         main_function.index("run_packet_runtime(&app"),
         main_function.index("run_route_runtime(&app"),
@@ -1581,16 +1581,12 @@ def main() -> None:
             "startup ownership/status/DNS ABI gates must precede "
             "Firewall runtime admission"
         )
-    if "suite_scenet_ps5_open_exact(0,0)" not in main_function:
-        fail("integrated DNS does not use exact Init0/Term0 SceNet admission")
     for required in (
-        "suite_scenet_ps5_require_term_raw(0)",
-        "init_raw_rc!=0||init_raw!=0",
-        "expected-init=0",
-        "expected-term=0",
+        "suite_scenet_ps5_open_exact(0,0)",
         "dns-abi=%s",
-        "INIT0_TERM0",
-        'suite_scenet_finalize("DNS_SCENET_ABI_REJECT")',
+        "INIT0_TERM0_PREPOOL",
+        "if(net_rc==SUITE_SCENET_TERM_FAILED)",
+        "_exit(20); /* singleton lock retained until process death */",
     ):
         if required not in main_function:
             fail(f"DNS SceNet exact ABI contract missing: {required}")
