@@ -74,6 +74,10 @@ jobs:
           grep -Fq 'suite_dns_supervisor_status(&suite_dns,&updater_dns_status)' firewall/src/runtime_main.c
           grep -Fq 'updater_dns_status.worker_alive&&updater_dns_status.ipv4_listener_active' firewall/src/runtime_main.c
           grep -Fq 'github-update=SKIPPED reason=INTEGRATED_DNS_LISTENER_UNAVAILABLE' firewall/src/runtime_main.c
+          grep -Fq 'dns=COMPROMISED reason=SCENET_LEASE_' firewall/src/runtime_main.c
+          grep -Fq 'dns-runtime=COMPROMISED reason=SCENET_OWNERSHIP_' firewall/src/runtime_main.c
+          grep -Fq 'route-fallback dns=COMPROMISED reason=SCENET_OWNERSHIP_' firewall/src/runtime_main.c
+          ! grep -Fq 'dns=DEGRADED reason=SCENET_LEASE_' firewall/src/runtime_main.c
           grep -Fq 'supervisor->lease_ops.acquire(SUITE_SCENET_CLIENT_DNS)' firewall/src/nanosuite/suite_dns_supervisor.c
           grep -Fq 'supervisor->lease_ops.release(SUITE_SCENET_CLIENT_DNS)' firewall/src/nanosuite/suite_dns_supervisor.c
           ! grep -R -Fq 'privileged' firewall/src/nanosuite/suite_dns_supervisor.c firewall/src/nanosuite/suite_dns_supervisor.h
