@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_DNS_SHA = "697e8f7c362954353ea2275dd1bde907c54d19c7"
 EXPECTED_FIREWALL_SHA = "f46893df0efabc1d93ce98b373a76e7d85f320cd"
 EXPECTED_SDK_SHA = "4122b714c7e7a9449d403812b9d640bf7a55af3f"
+EXPECTED_BEARSSL_SHA = "7bea48e5e850ab4cafbe68d3765cdaba13a86d6f"
 
 
 def constant(path: Path, name: str):
@@ -55,6 +56,20 @@ class ProvenanceConstantTests(unittest.TestCase):
         self.assertEqual(
             constant(ROOT / "tools/prepare_ps5_tree.py", "PS5_SDK_SHA"),
             EXPECTED_SDK_SHA,
+        )
+
+    def test_bearssl_manifest_pin_matches_parent_build_script(self):
+        self.assertEqual(
+            constant(ROOT / "tools/prepare_ps5_tree.py", "BEARSSL_SHA"),
+            EXPECTED_BEARSSL_SHA,
+        )
+        parent_script = (
+            ROOT / "tests" / "fixtures" / "bearssl_ref.txt"
+        )
+        self.assertTrue(parent_script.is_file())
+        self.assertEqual(
+            parent_script.read_text(encoding="utf-8").strip(),
+            EXPECTED_BEARSSL_SHA,
         )
 
 
