@@ -76,6 +76,22 @@ def audit_tree(
     manifest_path = require_file(tree, "data/nanosuite/build-manifest.json")
     firewall = require_dir(tree, "data/nanosuite/firewall")
 
+    special_entries = []
+    symlinks = []
+    for path in tree.rglob("*"):
+        relative = path.relative_to(tree).as_posix()
+        if path.is_symlink():
+            symlinks.append(relative)
+        elif not path.is_file() and not path.is_dir():
+            special_entries.append(relative)
+    if symlinks:
+        fail(f"symlinks are forbidden in install tree: {sorted(symlinks)}")
+    if special_entries:
+        fail(
+            "non-regular filesystem entries are forbidden in install tree: "
+            f"{sorted(special_entries)}"
+        )
+
     for forbidden in (
         "data/pldmgr/payloads/local/nanofirewall",
         "data/pldmgr/payloads/local/nanodns",
