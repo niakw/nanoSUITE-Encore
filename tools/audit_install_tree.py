@@ -93,6 +93,19 @@ def audit_tree(tree: Path) -> None:
     if nested_archives:
         fail(f"nested archives are forbidden in install tree: {nested_archives}")
 
+    # The final suite tree must not carry hidden standalone runtime paths in
+    # any text/config/manifest member. Binary databases and the ELF are
+    # intentionally excluded from text decoding.
+    text_suffixes = {".ini", ".json", ".txt", ".md", ".log"}
+    for path in sorted(p for p in tree.rglob("*") if p.is_file()):
+        if path.suffix.lower() not in text_suffixes:
+            continue
+        relative = path.relative_to(tree).as_posix()
+        text = read_text(path)
+        for stale in ("/data/nanofirewall", "/data/nanodns"):
+            if stale in text:
+                fail(f"{relative}: stale standalone runtime path present: {stale}")
+
     if payload.stat().st_size < 4096:
         fail("integrated ELF is implausibly small")
 
