@@ -58,6 +58,9 @@ static void test_strict_rejections(void){
     static const char nested_profile[] =
         "[suite]\nmode=strict\n[firewall]\nmode=no_internet\n"
         "[dns]\nenabled=1\nprofile=/data/nanosuite/profiles/custom.ini\n";
+    static const char arbitrary_profile[] =
+        "[suite]\nmode=strict\n[firewall]\nmode=no_internet\n"
+        "[dns]\nenabled=1\nprofile=/data/nanosuite/custom.ini\n";
     static const char missing[] =
         "[suite]\nmode=strict\n[firewall]\nmode=no_internet\n";
     static const char duplicate_iface[] =
@@ -76,6 +79,8 @@ static void test_strict_rejections(void){
     assert(suite_config_parse(bad_profile,sizeof(bad_profile)-1,&cfg)
            ==SUITE_CONFIG_BAD_VALUE);
     assert(suite_config_parse(nested_profile,sizeof(nested_profile)-1,&cfg)
+           ==SUITE_CONFIG_BAD_VALUE);
+    assert(suite_config_parse(arbitrary_profile,sizeof(arbitrary_profile)-1,&cfg)
            ==SUITE_CONFIG_BAD_VALUE);
     assert(suite_config_parse(missing,sizeof(missing)-1,&cfg)
            ==SUITE_CONFIG_MISSING_REQUIRED);

@@ -73,24 +73,11 @@ static int valid_interface(const char *name) {
 }
 
 static int valid_profile(const char *path) {
-    static const char prefix[] = "/data/nanosuite/";
-    const char *name;
-    size_t n;
-
-    if (!path) return 0;
-    n = strlen(path);
-    if (!n || n > SUITE_CONFIG_PROFILE_MAX) return 0;
-    if (strncmp(path, prefix, sizeof(prefix) - 1u) != 0) return 0;
-
     /*
-     * Keep the configurable profile as a direct child of /data/nanosuite.
-     * O_NOFOLLOW protects the final file; forbidding nested components also
-     * prevents an intermediate symlink from escaping the suite runtime root.
+     * The PS5 runtime opens one shipped policy profile. Configuration selects
+     * that canonical object; it never becomes a free-form filesystem path.
      */
-    name = path + sizeof(prefix) - 1u;
-    if (!*name || strchr(name, '/') != NULL) return 0;
-    if (!strcmp(name, ".") || !strcmp(name, "..")) return 0;
-    return 1;
+    return path && strcmp(path, SUITE_DNS_CANONICAL_PROFILE) == 0;
 }
 
 void suite_config_defaults(suite_config *config) {
@@ -101,7 +88,7 @@ void suite_config_defaults(suite_config *config) {
     config->reconcile_ms = 250u;
     config->dns_enabled = 1u;
     (void)snprintf(config->dns_profile, sizeof(config->dns_profile),
-                   "%s", "/data/nanosuite/nanodns4096.ini");
+                   "%s", SUITE_DNS_CANONICAL_PROFILE);
 }
 
 suite_config_result suite_config_parse(
@@ -225,7 +212,8 @@ suite_config_result suite_config_parse(
                 if(seen_dns_profile){free(buffer);return SUITE_CONFIG_DUPLICATE_KEY;}
                 if(!valid_profile(value)){free(buffer);return SUITE_CONFIG_BAD_VALUE;}
                 (void)snprintf(candidate.dns_profile,
-                               sizeof(candidate.dns_profile),"%s",value);
+                               sizeof(candidate.dns_profile),"%s",
+                               SUITE_DNS_CANONICAL_PROFILE);
                 seen_dns_profile=1;
             }else{
                 free(buffer);return SUITE_CONFIG_UNKNOWN_KEY;

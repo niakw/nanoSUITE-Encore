@@ -13,6 +13,7 @@ extern "C" {
 #define SUITE_CONFIG_MAX_INTERFACES 4u
 #define SUITE_CONFIG_INTERFACE_MAX 15u
 #define SUITE_CONFIG_PROFILE_MAX 255u
+#define SUITE_DNS_CANONICAL_PROFILE "/data/nanosuite/nanodns4096.ini"
 
 typedef struct {
     char firewall_mode[32];

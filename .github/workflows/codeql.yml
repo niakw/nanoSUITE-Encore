@@ -47,10 +47,16 @@ jobs:
           path: .codeql-sdk
           persist-credentials: false
 
-      - name: Prepare pinned dependencies outside CodeQL tracing
+      - name: Prepare host tests and pinned dependencies outside CodeQL tracing
         if: matrix.language == 'c-cpp'
         run: |
           set -euo pipefail
+
+          # Validate host contracts, but keep test-only code and temporary-file
+          # helpers out of the production security database.
+          make clean
+          make test
+          make clean
 
           # Do not let CodeQL attribute findings from the PS5 SDK or BearSSL
           # source trees to nanoSUITE. They are pinned third-party inputs, not
@@ -79,13 +85,9 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Host contracts trace the portable coordinator/DNS/status code.
-          make clean
-          make test
-
           # Trace exactly the transformed runtime that the PS5 candidate ships.
-          # SDK and BearSSL were built before CodeQL initialization, so only
-          # first-party/integrated runtime compilation enters this database.
+          # Host tests, SDK and BearSSL were built before CodeQL initialization,
+          # so only first-party/integrated runtime compilation enters this database.
           git -C .codeql-firewall diff --check
           make -C .codeql-firewall clean all SUITE_BUILD_SHA="$GITHUB_SHA"
           test -s .codeql-firewall/nanofirewall-runtime-candidate.elf

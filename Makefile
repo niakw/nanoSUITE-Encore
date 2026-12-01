@@ -45,16 +45,16 @@ $(DNS_REQUEST_TEST): src/dns_request.c src/dns_request.h src/dns_config.c src/dn
 	$(CC) $(CFLAGS) -Isrc -o $@ src/dns_policy.c src/dns_config.c src/dns_wire.c src/dns_upstream.c src/dns_request.c tests/test_dns_request.c
 
 $(DNS_ENGINE_TEST): src/dns_engine.c src/dns_engine.h src/dns_request.c src/dns_request.h src/dns_config.c src/dns_config.h src/dns_upstream.c src/dns_upstream.h src/dns_wire.c src/dns_wire.h src/dns_policy.c src/dns_policy.h src/dns_mask.h src/generated/dns_mandatory_masks.inc tests/test_dns_engine.c | $(BUILD_DIR)
-	$(CC) $(CFLAGS) -pthread -Isrc -o $@ src/dns_policy.c src/dns_config.c src/dns_wire.c src/dns_upstream.c src/dns_request.c src/dns_engine.c tests/test_dns_engine.c
+	$(CC) $(CFLAGS) -DNANOSUITE_HOST_TEST -pthread -Isrc -o $@ src/dns_policy.c src/dns_config.c src/dns_wire.c src/dns_upstream.c src/dns_request.c src/dns_engine.c tests/test_dns_engine.c
 
 $(SUITE_STATUS_TEST): src/suite_status_wire.c src/suite_status_wire.h src/suite_status_ps5.c src/suite_status_ps5.h tests/test_suite_status.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -Isrc -o $@ src/suite_status_wire.c src/suite_status_ps5.c tests/test_suite_status.c
 
 $(DNS_BRIDGE_TEST): src/suite_dns_bridge.c src/suite_dns_bridge.h src/dns_engine.c src/dns_engine.h src/dns_request.c src/dns_request.h src/dns_config.c src/dns_config.h src/dns_upstream.c src/dns_upstream.h src/dns_wire.c src/dns_wire.h src/dns_policy.c src/dns_policy.h src/dns_mask.h src/generated/dns_mandatory_masks.inc tests/test_suite_dns_bridge.c | $(BUILD_DIR)
-	$(CC) $(CFLAGS) -pthread -Isrc -o $@ src/dns_policy.c src/dns_config.c src/dns_wire.c src/dns_upstream.c src/dns_request.c src/dns_engine.c src/suite_dns_bridge.c tests/test_suite_dns_bridge.c
+	$(CC) $(CFLAGS) -DNANOSUITE_HOST_TEST -pthread -Isrc -o $@ src/dns_policy.c src/dns_config.c src/dns_wire.c src/dns_upstream.c src/dns_request.c src/dns_engine.c src/suite_dns_bridge.c tests/test_suite_dns_bridge.c
 
 $(DNS_SUPERVISOR_TEST): src/suite_dns_supervisor.c src/suite_dns_supervisor.h src/suite_dns_bridge.c src/suite_dns_bridge.h src/suite_scenet_ps5.h src/dns_engine.c src/dns_engine.h src/dns_request.c src/dns_request.h src/dns_config.c src/dns_config.h src/dns_upstream.c src/dns_upstream.h src/dns_wire.c src/dns_wire.h src/dns_policy.c src/dns_policy.h src/dns_mask.h src/generated/dns_mandatory_masks.inc tests/test_suite_dns_supervisor.c | $(BUILD_DIR)
-	$(CC) $(CFLAGS) -pthread -Isrc -o $@ src/dns_policy.c src/dns_config.c src/dns_wire.c src/dns_upstream.c src/dns_request.c src/dns_engine.c src/suite_dns_bridge.c src/suite_dns_supervisor.c tests/test_suite_dns_supervisor.c
+	$(CC) $(CFLAGS) -DNANOSUITE_HOST_TEST -pthread -Isrc -o $@ src/dns_policy.c src/dns_config.c src/dns_wire.c src/dns_upstream.c src/dns_request.c src/dns_engine.c src/suite_dns_bridge.c src/suite_dns_supervisor.c tests/test_suite_dns_supervisor.c
 
 $(SUITE_CONFIG_TEST): src/suite_config.c src/suite_config.h tests/test_suite_config.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -Isrc -o $@ src/suite_config.c tests/test_suite_config.c
