@@ -180,15 +180,16 @@ int suite_dns_build_nodata_response(
         request, request_len, question, 0, response, response_cap, response_len);
 }
 
-int suite_dns_build_block_a_response(
+int suite_dns_build_a_response(
     const uint8_t *request,
     const suite_dns_question *question,
+    const uint8_t address[4],
     uint8_t *response,
     size_t response_cap,
     size_t *response_len) {
     size_t offset;
 
-    if (!request || !question || !response || !response_len) return -1;
+    if (!request || !question || !address || !response || !response_len) return -1;
     if (question->question_end < 12 ||
         response_cap < question->question_end + 16)
         return -1;
@@ -212,11 +213,22 @@ int suite_dns_build_block_a_response(
     offset += 4;
     write_u16(&response[offset], 4);
     offset += 2;
-    memset(&response[offset], 0, 4);
+    memcpy(&response[offset], address, 4);
     offset += 4;
 
     *response_len = offset;
     return 0;
+}
+
+int suite_dns_build_block_a_response(
+    const uint8_t *request,
+    const suite_dns_question *question,
+    uint8_t *response,
+    size_t response_cap,
+    size_t *response_len) {
+    static const uint8_t blocked[4] = {0, 0, 0, 0};
+    return suite_dns_build_a_response(
+        request, question, blocked, response, response_cap, response_len);
 }
 
 int suite_dns_response_has_mandatory_target(

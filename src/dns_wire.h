@@ -62,6 +62,14 @@ int suite_dns_build_nodata_response(
     size_t response_cap,
     size_t *response_len);
 
+int suite_dns_build_a_response(
+    const uint8_t *request,
+    const suite_dns_question *question,
+    const uint8_t address[4],
+    uint8_t *response,
+    size_t response_cap,
+    size_t *response_len);
+
 int suite_dns_build_block_a_response(
     const uint8_t *request,
     const suite_dns_question *question,
