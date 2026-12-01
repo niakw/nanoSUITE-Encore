@@ -2,6 +2,7 @@
 #include "dns_engine.h"
 
 #include "dns_config.h"
+#include "dns_policy.h"
 #include "dns_request.h"
 
 #include <arpa/inet.h>
