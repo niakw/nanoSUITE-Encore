@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Offline audit for the generated nanoSUITE installation tree.
+
+This is intentionally independent from the packager: it validates the final
+filesystem tree that will be zipped, plus the user-facing documentation
+contracts that describe that tree.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from pathlib import Path
+
+
+HEX40 = re.compile(r"^[0-9a-f]{40}$")
+
+
+class AuditError(RuntimeError):
+    pass
+
+
+def fail(message: str) -> None:
+    raise AuditError(message)
+
+
+def require_file(root: Path, relative: str) -> Path:
+    path = root / relative
+    if not path.is_file():
+        fail(f"missing required file: {relative}")
+    if path.stat().st_size <= 0:
+        fail(f"empty required file: {relative}")
+    return path
+
+
+def require_dir(root: Path, relative: str) -> Path:
+    path = root / relative
+    if not path.is_dir():
+        fail(f"missing required directory: {relative}")
+    return path
+
+
+def read_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        fail(f"not valid UTF-8: {path}: {exc}")
+    raise AssertionError("unreachable")
+
+
+def assert_contains(text: str, needle: str, label: str) -> None:
+    if needle not in text:
+        fail(f"{label}: missing required text: {needle}")
+
+
+def assert_not_contains(text: str, needle: str, label: str) -> None:
+    if needle in text:
+        fail(f"{label}: forbidden stale text present: {needle}")
+
+
+def audit_tree(tree: Path) -> None:
+    if not tree.is_dir():
+        fail(f"installation tree does not exist: {tree}")
+
+    payload = require_file(
+        tree, "data/pldmgr/payloads/local/nanosuite/nanosuite.elf"
+    )
+    root_ini = require_file(tree, "data/nanosuite/nanosuite.ini")
+    dns_profile = require_file(tree, "data/nanosuite/nanodns4096.ini")
+    manifest_path = require_file(tree, "data/nanosuite/build-manifest.json")
+    firewall = require_dir(tree, "data/nanosuite/firewall")
+
+    for forbidden in (
+        "data/pldmgr/payloads/local/nanofirewall",
+        "data/pldmgr/payloads/local/nanodns",
+        "data/nanofirewall",
+        "data/nanodns",
+    ):
+        if (tree / forbidden).exists():
+            fail(f"standalone component path leaked into suite tree: {forbidden}")
+
+    elfs = sorted(p.relative_to(tree).as_posix() for p in tree.rglob("*.elf"))
+    expected_elf = "data/pldmgr/payloads/local/nanosuite/nanosuite.elf"
+    if elfs != [expected_elf]:
+        fail(f"expected exactly one integrated ELF, got: {elfs}")
+
+    nested_archives = sorted(
+        p.relative_to(tree).as_posix()
+        for p in tree.rglob("*")
+        if p.is_file() and p.suffix.lower() in {".zip", ".7z", ".rar", ".tar", ".gz"}
+    )
+    if nested_archives:
+        fail(f"nested archives are forbidden in install tree: {nested_archives}")
+
+    if payload.stat().st_size < 4096:
+        fail("integrated ELF is implausibly small")
+
+    root_text = read_text(root_ini)
+    assert_contains(root_text, "[suite]", "nanosuite.ini")
+    assert_contains(root_text, "[firewall]", "nanosuite.ini")
+    assert_contains(root_text, "[dns]", "nanosuite.ini")
+    assert_contains(
+        root_text,
+        "profile=/data/nanosuite/nanodns4096.ini",
+        "nanosuite.ini",
+    )
+    assert_not_contains(root_text, "/data/nanodns/", "nanosuite.ini")
+    assert_not_contains(root_text, "/data/nanofirewall/", "nanosuite.ini")
+
+    dns_text = read_text(dns_profile)
+    assert_contains(
+        dns_text,
+        "# Installed path: /data/nanosuite/nanodns4096.ini",
+        "nanodns4096.ini",
+    )
+    assert_contains(
+        dns_text,
+        "log=/data/nanosuite/nanosuite.log",
+        "nanodns4096.ini",
+    )
+    assert_contains(dns_text, "bind=127.0.0.1", "nanodns4096.ini")
+    assert_contains(dns_text, "[upstream]", "nanodns4096.ini")
+    assert_not_contains(dns_text, "/data/nanodns/", "nanodns4096.ini")
+    assert_not_contains(dns_text, "/data/nanofirewall/", "nanodns4096.ini")
+
+    required_firewall_files = (
+        "nanofirewall.ini",
+        "allowlist.ini",
+        "denylist.ini",
+        "allow-ip.db",
+        "deny-ip.db",
+    )
+    for name in required_firewall_files:
+        require_file(firewall, name)
+
+    manifest = json.loads(read_text(manifest_path))
+    expected_manifest = {
+        "schema": 2,
+        "integration": "single-elf-shared-scenet-dns-worker-suite-status-v2",
+        "runtime_root": "/data/nanosuite",
+        "public_status": "/data/nanosuite/status.bin",
+        "primary_log": "/data/nanosuite/nanosuite.log",
+        "singleton_lock": "/data/nanosuite/nanosuite.lock",
+    }
+    for key, expected in expected_manifest.items():
+        if manifest.get(key) != expected:
+            fail(
+                f"build-manifest.json: {key}={manifest.get(key)!r}, "
+                f"expected {expected!r}"
+            )
+
+    for key in (
+        "suite_source_sha",
+        "firewall_validated_release_sha",
+        "firewall_integration_source_sha",
+        "dns_validated_release_sha",
+        "dns_integration_source_sha",
+        "ps5_sdk_sha",
+    ):
+        value = manifest.get(key)
+        if not isinstance(value, str) or not HEX40.fullmatch(value):
+            fail(f"build-manifest.json: invalid 40-hex SHA for {key}: {value!r}")
+
+
+def audit_docs(repo_root: Path) -> None:
+    documents = {
+        "README.md": (
+            "No public release yet",
+            "one integrated PS5 ELF",
+            "/data/nanosuite/status.bin",
+            "firmware 13.60",
+        ),
+        "docs/INSTALL.md": (
+            "Do not run standalone nanoFIREWALL or standalone nanoDNS",
+            "127.0.0.1",
+            "13.60",
+        ),
+        "docs/ARCHITECTURE.md": (
+            "one sceNetInit",
+            "DNS worker stop and join",
+            "/data/nanosuite/nanosuite.ini",
+        ),
+        "SECURITY.md": (
+            "nanoSUITE",
+            "13.60",
+            "integrated binary",
+        ),
+    }
+
+    for relative, needles in documents.items():
+        path = require_file(repo_root, relative)
+        text = read_text(path)
+        for needle in needles:
+            assert_contains(text, needle, relative)
+
+    readme = read_text(repo_root / "README.md")
+    install = read_text(repo_root / "docs/INSTALL.md")
+    for label, text in (("README.md", readme), ("docs/INSTALL.md", install)):
+        assert_not_contains(
+            text,
+            "/data/pldmgr/payloads/local/nanofirewall/nanofirewall.elf",
+            label,
+        )
+        assert_not_contains(
+            text,
+            "/data/pldmgr/payloads/local/nanodns/nanodns.elf",
+            label,
+        )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tree", required=True, type=Path)
+    parser.add_argument("--repo-root", default=Path("."), type=Path)
+    args = parser.parse_args()
+
+    try:
+        audit_tree(args.tree.resolve())
+        audit_docs(args.repo_root.resolve())
+    except (AuditError, json.JSONDecodeError) as exc:
+        print(f"nanoSUITE offline audit: FAILED: {exc}")
+        return 1
+
+    print("nanoSUITE offline audit: OK")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
