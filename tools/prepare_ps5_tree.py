@@ -726,10 +726,12 @@ def patch_runtime_main(firewall: Path) -> None:
     )
 
     route_stop_marker = (
-        "    int exit_code = route_legacy_conflict?16:0;\n"
-        "    if(route_legacy_conflict)\n"
-        "        nf_log_puts(\"[nanosuite] route-fallback legacy conflict: retaining route isolation; reboot/network reset may be required\");\n"
-        "    if (!route_legacy_conflict&&policy->runtime.mode == NF_MODE_NO_INTERNET &&\n"
+        "    if(route_legacy_conflict){\n"
+        "        nf_log_puts(\"[nanosuite] route-fallback legacy conflict: retaining route isolation and Sony SceNet lease; reboot/network reset required\");\n"
+        "        return 16;\n"
+        "    }\n"
+        "    int exit_code = 0;\n"
+        "    if (policy->runtime.mode == NF_MODE_NO_INTERNET &&\n"
     )
     route_stop_block = (
         "    {\n"
@@ -1332,7 +1334,8 @@ def main() -> None:
         "route_legacy_conflict=1",
         "result=NF_RUNTIME_COMPROMISED",
         "route-firewall=RETAIN_FAIL_CLOSED",
-        "!route_legacy_conflict&&policy->runtime.mode == NF_MODE_NO_INTERNET",
+        "route-fallback legacy conflict: retaining route isolation and Sony SceNet lease",
+        "return 16;",
     ):
         if required not in route_function_for_guard:
             fail(f"route legacy runtime guard missing: {required}")
