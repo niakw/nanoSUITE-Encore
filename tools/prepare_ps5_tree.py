@@ -1516,6 +1516,7 @@ def main() -> None:
         "dns=COMPROMISED reason=SCENET_LEASE_",
         "dns-runtime=COMPROMISED reason=SCENET_OWNERSHIP_",
         "result=NF_PACKET_RUNTIME_COMPROMISED",
+        "g_running=0",
     ):
         if required not in packet_function:
             fail(f"packet DNS ownership fail-closed contract missing: {required}")
