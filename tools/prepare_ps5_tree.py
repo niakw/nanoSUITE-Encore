@@ -855,10 +855,6 @@ def patch_runtime_main(firewall: Path) -> None:
     )
 
     route_stop_marker = (
-        "    if(route_legacy_conflict){\n"
-        "        nf_log_puts(\"[nanosuite] route-fallback legacy conflict: retaining route isolation and Sony SceNet lease; reboot/network reset required\");\n"
-        "        return 16;\n"
-        "    }\n"
         "    int exit_code = 0;\n"
         "    if (policy->runtime.mode == NF_MODE_NO_INTERNET &&\n"
     )
