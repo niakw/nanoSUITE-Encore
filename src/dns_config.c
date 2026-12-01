@@ -118,10 +118,17 @@ static int disabled_value(const char *value) {
 
 static int add_upstream(suite_dns_config *cfg, const char *ip) {
     suite_dns_upstream *upstream;
+    struct in_addr parsed;
+
+    if (!cfg || !ip || inet_pton(AF_INET, ip, &parsed) != 1) return -1;
     if (cfg->upstream_count >= SUITE_DNS_MAX_UPSTREAMS) return -1;
 
+    for (size_t i = 0; i < cfg->upstream_count; ++i) {
+        if (cfg->upstreams[i].addr.s_addr == parsed.s_addr) return -1;
+    }
+
     upstream = &cfg->upstreams[cfg->upstream_count];
-    if (inet_pton(AF_INET, ip, &upstream->addr) != 1) return -1;
+    upstream->addr = parsed;
     (void)snprintf(upstream->text, sizeof(upstream->text), "%s", ip);
     cfg->upstream_count++;
     return 0;
@@ -186,6 +193,11 @@ static int add_rule(suite_dns_config *cfg, const char *mask, const char *ip) {
         return 0;
     }
 
+    if (!normalized[0]) return -1;
+    for (size_t i = 0; i < cfg->rule_count; ++i) {
+        if (strcmp(cfg->rules[i].mask, normalized) == 0) return -1;
+    }
+
     if (cfg->rule_count >= SUITE_DNS_MAX_RULES) return -1;
 
     if (cfg->rule_count == cfg->rule_capacity) {
@@ -227,7 +239,12 @@ static int add_exception(suite_dns_config *cfg, const char *mask) {
      * An exception matching mandatory policy can never win. Skip it instead
      * of carrying misleading dead configuration into the integrated runtime.
      */
+    if (!normalized[0]) return -1;
     if (mandatory_mask_exact(normalized)) return 0;
+
+    for (size_t i = 0; i < cfg->exception_count; ++i) {
+        if (strcmp(cfg->exceptions[i].mask, normalized) == 0) return -1;
+    }
 
     if (cfg->exception_count == cfg->exception_capacity) {
         size_t next = cfg->exception_capacity == 0
