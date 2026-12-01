@@ -1544,6 +1544,29 @@ def main() -> None:
             "startup ownership/status gates must precede shared SceNet "
             "and all network mutation"
         )
+
+    term_failed_gate = main_function.index(
+        "if(net_rc==SUITE_SCENET_TERM_FAILED)"
+    )
+    term_failed_exit = main_function.index("_exit(20)", term_failed_gate)
+    term_failed_unlock = main_function.index(
+        "nf_ps5_lock_release(&lock_fd)", term_failed_gate
+    )
+    if not (term_failed_gate < term_failed_exit < term_failed_unlock):
+        fail(
+            "ambiguous SceNet startup cleanup can release singleton before process death"
+        )
+    terminal_gate = main_function.index(
+        "if(exit_code==16||exit_code==NF_EXIT_SUITE_DNS_STALLED"
+    )
+    terminal_exit = main_function.index("_exit(exit_code)", terminal_gate)
+    final_unlock = main_function.rindex("nf_ps5_lock_release(&lock_fd)")
+    if terminal_exit >= final_unlock:
+        fail("terminal fail-closed exit can release singleton before _exit")
+    if "singleton-lock=RETAINED_UNTIL_PROCESS_DEATH" not in main_function[
+        terminal_gate:terminal_exit
+    ]:
+        fail("terminal singleton-retention diagnostic missing")
     privilege_source = (
         firewall / "src" / "nanosuite" / "suite_privilege_ps5.c"
     ).read_text(encoding="utf-8")
