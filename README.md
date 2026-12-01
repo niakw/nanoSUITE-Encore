@@ -35,6 +35,7 @@ The repository currently has:
 - one shared `sceNetInit` / `sceNetTerm` lifecycle;
 - one shared **64 KiB SceNet socket pool**, matching nanoDNS 13.60 requirements;
 - explicit SceNet client leases for Firewall backends, the startup update worker and the DNS supervisor;
+- verification-only DNS AuthID admission: nanoSUITE never rewrites the process AuthID;
 - one DNS supervisor that owns bridge start/retry/stop plus the DNS SceNet lease;
 - the same DNS supervisor on the packet path and the `no_internet` route-isolation fallback;
 - a dedicated DNS worker so upstream DNS latency cannot stall Firewall reconciliation;
@@ -97,7 +98,7 @@ The transformed Firewall source is also run through the parent nanoFIREWALL Pyth
 5. open the main log;
 6. load and validate `nanosuite.ini`;
 7. atomically project the Firewall configuration;
-8. prepare required privilege context;
+8. verify that the loader already supplied the required DNS/jailbreak AuthID, without mutating process credentials;
 9. initialize the single shared SceNet owner and socket pool;
 10. admit and verify Firewall;
 11. start the DNS supervisor, which acquires the DNS SceNet lease;
@@ -107,7 +108,7 @@ The transformed Firewall source is also run through the parent nanoFIREWALL Pyth
 
 A stale **unlocked** legacy lock file is accepted; nanoSUITE checks the kernel record-lock state rather than treating file existence as a running process.
 
-DNS is never allowed to upgrade a failed Firewall to global `VERIFIED`.
+DNS is never allowed to upgrade a failed Firewall to global `VERIFIED`. If the loader AuthID is missing, different or unreadable, DNS remains degraded rather than changing the process identity underneath the Firewall.
 
 ### Fail-closed shutdown
 
