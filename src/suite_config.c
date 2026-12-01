@@ -20,6 +20,22 @@
 #define O_NOFOLLOW 0
 #endif
 
+static int sync_directory_if_supported(int fd) {
+    int saved;
+
+    if (fsync(fd) == 0) return 0;
+    saved = errno;
+    if (saved == EINVAL) return 0;
+#ifdef ENOTSUP
+    if (saved == ENOTSUP) return 0;
+#endif
+#ifdef EOPNOTSUPP
+    if (saved == EOPNOTSUPP) return 0;
+#endif
+    errno = saved;
+    return -1;
+}
+
 static char *left(char *s) {
     while (*s && isspace((unsigned char)*s)) ++s;
     return s;
@@ -359,7 +375,7 @@ suite_config_result suite_config_write_firewall_projection(
     fd=-1;
 
     if(renameat(dfd,tmpname,dfd,filename)!=0)goto done;
-    if(fsync(dfd)!=0)goto done;
+    if(sync_directory_if_supported(dfd)!=0)goto done;
     result=SUITE_CONFIG_OK;
 
 done:
