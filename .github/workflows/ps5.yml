@@ -76,6 +76,9 @@ jobs:
           ! grep -R -Fq 'privileged' firewall/src/nanosuite/suite_dns_supervisor.c firewall/src/nanosuite/suite_dns_supervisor.h
           grep -Fq 'suite_dns_enabled,NULL' firewall/src/runtime_main.c
           grep -Fq 'route_dns_enabled,NULL' firewall/src/runtime_main.c
+          grep -Fq 'SUITE_STATUS_FLAG_DNS_CONFIG_FALLBACK' firewall/src/nanosuite/suite_status_wire.h
+          grep -Fq 'record.flags|=SUITE_STATUS_FLAG_DNS_CONFIG_FALLBACK' firewall/src/runtime_main.c
+          grep -Fq 'record.dns_queries=dns_status.queries' firewall/src/runtime_main.c
           ! grep -Fq 'suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_DNS)' firewall/src/runtime_main.c
           ! grep -Fq 'suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DNS)' firewall/src/runtime_main.c
           ! grep -Eq 'sceNetInit|sceNetTerm|resident\.lock|sigaction\(' firewall/src/nanosuite/dns_engine.c
