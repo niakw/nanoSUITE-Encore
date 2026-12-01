@@ -178,6 +178,8 @@ jobs:
               raise SystemExit(
                   "Firewall updater SceNet refusal is not fail-closed"
               )
+          if "int suite_update_scenet_compromised = 0;" not in packet:
+              raise SystemExit("Firewall updater ownership ambiguity is not latched")
 
           runtime_done = packet.index(
               "pthread_join(update.thread,NULL);update.running=0;"
@@ -188,6 +190,17 @@ jobs:
           )
           if runtime_done >= runtime_release:
               raise SystemExit("Firewall updater releases SceNet before join")
+          runtime_release_fail = packet.index(
+              "updater-scenet-lease=RELEASE_FAILED phase=RUNTIME_DONE",
+              runtime_release,
+          )
+          runtime_release_fail_end = packet.index(
+              "result=NF_PACKET_RUNTIME_COMPROMISED;", runtime_release_fail
+          )
+          if "suite_update_scenet_compromised=1;" not in packet[
+              runtime_release_fail:runtime_release_fail_end
+          ]:
+              raise SystemExit("runtime updater release failure is not latched")
 
           stall_start = packet.index(
               "if(update.running&&!wait_worker_done(&update.done))"
@@ -208,6 +221,23 @@ jobs:
           )
           if shutdown_join >= shutdown_release:
               raise SystemExit("shutdown releases updater SceNet before join")
+          shutdown_release_gate = packet.rfind(
+              "if(suite_update_scenet_lease&&!suite_update_scenet_compromised)",
+              shutdown_join,
+              shutdown_release,
+          )
+          if shutdown_release_gate < 0:
+              raise SystemExit(
+                  "shutdown can retry an already ambiguous updater lease release"
+              )
+          retained_marker = packet.index(
+              "updater-scenet-lease=RETAINED reason=PRIOR_AMBIGUOUS_RELEASE",
+              shutdown_release,
+          )
+          if retained_marker >= dns_stop_call:
+              raise SystemExit(
+                  "ambiguous updater lease is not retained before DNS teardown"
+              )
           if shutdown_release >= dns_stop_call:
               raise SystemExit(
                   "clean shutdown must drain/release Firewall updater before DNS"
