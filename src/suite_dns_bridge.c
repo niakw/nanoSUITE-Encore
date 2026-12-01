@@ -78,7 +78,13 @@ int suite_dns_bridge_start(suite_dns_bridge *bridge) {
     if (!bridge || bridge->compromised) return -1;
     if (bridge->started) {
         rc = bridge->ops.verify(bridge->ops.ctx);
-        return rc == SUITE_COMPONENT_OK ? 0 : 1;
+        if (rc == SUITE_COMPONENT_OK) return 0;
+        if (rc == SUITE_COMPONENT_COMPROMISED) {
+            bridge->compromised = 1;
+            return -1;
+        }
+        bridge->next_retry_ms = now_ms() + DNS_RETRY_MS;
+        return 1;
     }
 
     prepared = prepare_if_needed(bridge);
