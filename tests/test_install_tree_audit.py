@@ -52,6 +52,7 @@ class InstallTreeAuditTests(unittest.TestCase):
             "dns_validated_release_sha": "4" * 40,
             "dns_integration_source_sha": "5" * 40,
             "ps5_sdk_sha": "6" * 40,
+            "bearssl_sha": "7bea48e5e850ab4cafbe68d3765cdaba13a86d6f",
             "integration": "single-elf-shared-scenet-dns-worker-suite-status-v2",
             "runtime_root": "/data/nanosuite",
             "public_status": "/data/nanosuite/status.bin",
@@ -136,6 +137,17 @@ class InstallTreeAuditTests(unittest.TestCase):
             result = self.run_audit(tree, "9" * 40)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("suite_source_sha does not match", result.stdout)
+
+    def test_manifest_rejects_wrong_bearssl_source(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tree = self.make_tree(Path(td))
+            manifest_path = tree / "data/nanosuite/build-manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["bearssl_sha"] = "a" * 40
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            result = self.run_audit(tree)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("bearssl_sha", result.stdout)
 
 
 if __name__ == "__main__":
