@@ -18,10 +18,11 @@ EXPECTED_COMPONENTS = {
         "repository": "niakw/nanoFIREWALL-Encore",
         "release_tag": "v0.1.1",
         "validated_release_sha": "f46893df0efabc1d93ce98b373a76e7d85f320cd",
-        "integration_source_sha": "f46893df0efabc1d93ce98b373a76e7d85f320cd",
+        "integration_source_sha": "a6da4a5b90b8733bad747afda3ab817f6415b5f0",
         "artifact": "nanoFirewall-Encore-v0.1.1-PS5-13.60.zip",
         "artifact_sha256": "ffd10be91bcdedba409611be05556f38ca119761252c73012114155108aa604c",
         "license": "GPL-3.0",
+        "note": "integration source carries parser-bounds hardening beyond validated v0.1.1; nanoSUITE inherits no additional hardware qualification from that delta",
     },
     "dns": {
         "repository": "niakw/nanoDNS-Encore",
