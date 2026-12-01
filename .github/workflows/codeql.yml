@@ -77,7 +77,7 @@ jobs:
           # SceNet Firewall backend and the integrated DNS components.
           python3 tools/prepare_ps5_tree.py --suite . --firewall .codeql-firewall
           git -C .codeql-firewall diff --check
-          bash .codeql-firewall/tools/build_bearssl.sh
+          (cd .codeql-firewall && bash tools/build_bearssl.sh)
           make -C .codeql-firewall clean all SUITE_BUILD_SHA="$GITHUB_SHA"
           test -s .codeql-firewall/nanofirewall-runtime-candidate.elf
 
