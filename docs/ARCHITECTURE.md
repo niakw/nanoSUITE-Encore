@@ -139,7 +139,7 @@ It is an 80-byte fixed wire record with:
 - DNS query/local-response counters;
 - CRC32.
 
-Publication is temp-file + fsync + atomic rename. Shutdown removes the public status before Firewall/native network teardown.
+Publication is temp-file + file fsync + atomic rename. The runtime also fsyncs the containing directory when that operation is supported; explicit `EINVAL`/`ENOTSUP`/`EOPNOTSUPP` directory-sync responses are treated as a filesystem capability boundary rather than a network-safety failure. Shutdown still requires namespace removal of the public status before Firewall/native network teardown.
 
 The internal Firewall component may retain its own private status record under `/data/nanosuite/firewall/` for component diagnostics.
 
