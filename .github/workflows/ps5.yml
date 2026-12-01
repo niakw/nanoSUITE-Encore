@@ -96,6 +96,10 @@ jobs:
           grep -Fq 'route-restore=failed-or-compromised; retaining Sony SceNet lease and native recovery context' firewall/src/runtime_main.c
           grep -Fq 'mutation=NONE admission=LISTENER_CAPABILITY' firewall/src/runtime_main.c
           grep -Fq 'admission=LISTENER_CAPABILITY firewall=ROUTE_ISOLATION_V1' firewall/src/runtime_main.c
+          grep -Fq 'global-status-preflight=CLEAR network-mutation=NONE' firewall/src/runtime_main.c
+          grep -Fq 'suite_global_status_remove_checked("PACKET_PRE_FIREWALL_RESTORE")' firewall/src/runtime_main.c
+          grep -Fq 'suite_global_status_remove_checked("WORKER_STALLED_PRE_RESTORE")' firewall/src/runtime_main.c
+          grep -Fq 'suite_global_status_remove_checked("ROUTE_PRE_RESTORE")' firewall/src/runtime_main.c
           ! grep -Eq 'AUTHID_PREP_FAILED|AUTHID_NOT_PREPROVISIONED|NOT_ACQUIRED_AUTHID' firewall/src/runtime_main.c
 
       - name: Gate candidate on transformed Firewall contracts
@@ -130,6 +134,8 @@ jobs:
           strings nanosuite.elf | grep -Fq 'dns-admission=LISTENER_CAPABILITY'
           strings nanosuite.elf | grep -Fq 'runtime-conflict legacy-resident='
           strings nanosuite.elf | grep -Fq 'retaining route isolation and Sony SceNet lease'
+          strings nanosuite.elf | grep -Fq 'global-status-preflight=CLEAR network-mutation=NONE'
+          strings nanosuite.elf | grep -Fq 'global-status=REMOVED phase=%s'
           ! strings nanosuite.elf | grep -Eq 'AUTHID_PREP_FAILED|AUTHID_NOT_PREPROVISIONED|NOT_ACQUIRED_AUTHID'
           ! strings nanosuite.elf | grep -Fq '/data/nanosuite/firewall/nanofirewall.log'
           grep -Fq '#define NF_PS5_LOCK_PATH "/data/nanosuite/nanosuite.lock"' src/ps5_runtime_io.h
