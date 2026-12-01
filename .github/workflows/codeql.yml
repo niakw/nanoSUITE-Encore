@@ -42,6 +42,23 @@ jobs:
           make clean
           make test
 
+          # Trace the PS5 shared-network owner too; it uses only portable
+          # dlopen/dlsym declarations on the host side.
+          cc -Wall -Wextra -Werror -std=c11 -Isrc             -c src/suite_scenet_ps5.c -o build/suite_scenet_ps5.codeql.o
+
+          # suite_privilege_ps5.c needs only the SDK declaration to compile
+          # for CodeQL tracing. Real ABI/link validation remains the pinned
+          # PS5 SDK workflow.
+          mkdir -p build/codeql-stubs/ps5
+          cat > build/codeql-stubs/ps5/kernel.h <<'EOF'
+          #ifndef NANOSUITE_CODEQL_PS5_KERNEL_STUB_H
+          #define NANOSUITE_CODEQL_PS5_KERNEL_STUB_H
+          #include <sys/types.h>
+          int kernel_set_ucred_authid(pid_t pid, long long authid);
+          #endif
+          EOF
+          cc -Wall -Wextra -Werror -std=c11 -Isrc -Ibuild/codeql-stubs             -c src/suite_privilege_ps5.c -o build/suite_privilege_ps5.codeql.o
+
       - name: Analyze
         uses: github/codeql-action/analyze@v4
         with:
