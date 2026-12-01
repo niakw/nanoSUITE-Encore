@@ -524,9 +524,8 @@ def patch_shared_scenet_backends(firewall: Path) -> None:
     new = (
         "    if(a->net_initialized){\n"
         "        if(suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_SONY_ADAPTER)!=SUITE_SCENET_OK)\n"
-        "            result=-1;\n"
-        "        else\n"
-        "            a->net_initialized=0;\n"
+        "            return -1;\n"
+        "        a->net_initialized=0;\n"
         "    }\n"
     )
     text = replace_once(text, old, new, "sony shared release")
