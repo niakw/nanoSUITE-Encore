@@ -319,8 +319,12 @@ jobs:
               "route-fallback legacy conflict: retaining route isolation and Sony SceNet lease"
           )
           route_conflict_return = route.index("return 16;", route_conflict)
-          route_restore_any = route.index("nf_runtime_restore(&runtime)")
-          sony_close_any = route.index("nf_sony_adapter_close(&sony)")
+          route_restore_any = route.index(
+              "nf_runtime_restore(&runtime)", route_conflict
+          )
+          sony_close_any = route.index(
+              "nf_sony_adapter_close(&sony)", route_conflict
+          )
           if not (
               route_conflict < route_conflict_return
               and route_conflict_return < route_restore_any
