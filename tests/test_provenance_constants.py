@@ -58,6 +58,21 @@ class ProvenanceConstantTests(unittest.TestCase):
             EXPECTED_SDK_SHA,
         )
 
+    def test_transform_refuses_dirty_tracked_sources_and_revalidates_lock(self):
+        prepare = ROOT / "tools/prepare_ps5_tree.py"
+        source = prepare.read_text(encoding="utf-8")
+        self.assertIn("def require_clean_tracked_tree(", source)
+        self.assertIn('"diff", "--quiet", "--"', source)
+        self.assertIn('"diff", "--cached", "--quiet", "--"', source)
+        self.assertIn('require_clean_tracked_tree(suite, "nanoSUITE")', source)
+        self.assertIn(
+            'require_clean_tracked_tree(firewall, "pinned nanoFIREWALL")',
+            source,
+        )
+        self.assertIn("def validate_component_lock(", source)
+        self.assertIn("validate_component_lock(suite)", source)
+        self.assertIn("check_components.py", source)
+
     def test_bearssl_manifest_pin_is_explicitly_verified_by_transform(self):
         prepare = ROOT / "tools/prepare_ps5_tree.py"
         self.assertEqual(
