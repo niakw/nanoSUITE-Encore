@@ -75,7 +75,7 @@ Required evidence:
 - [ ] exact candidate/build SHA confirmed in log and manifest;
 - [ ] standalone parent active-lock conflict refuses nanoSUITE with exit 22 before log/network side effects;
 - [ ] stale unlocked parent lock files do not block nanoSUITE startup;
-- [ ] late standalone parent launch is detected during residency and forces compromised/fail-closed retention;
+- [ ] late standalone parent launch is detected during residency and forces compromised/fail-closed retention, including the Sony lease on the route fallback;
 - [ ] single resident / no duplicate Firewall or nanoDNS payload;
 - [ ] loader-provided AuthID is logged as `READY_UNCHANGED` with `mutation=NONE`;
 - [ ] shared SceNet init + pool startup succeeds;
