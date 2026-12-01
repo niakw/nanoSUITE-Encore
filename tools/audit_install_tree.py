@@ -194,7 +194,7 @@ def audit_docs(repo_root: Path) -> None:
             "firmware 13.60",
             "Firewall HTTPS updater stop/join",
             "legacy-resident guard",
-            "verification-only DNS AuthID admission",
+            "read-only AuthID diagnostics",
         ),
         "docs/INSTALL.md": (
             "Do not run standalone nanoFIREWALL or standalone nanoDNS",
@@ -203,8 +203,8 @@ def audit_docs(repo_root: Path) -> None:
             "update worker drains/releases its SceNet lease first",
             "exit code `22`",
             "stale **unlocked** lock file",
-            "dns-authid=READY_UNCHANGED",
-            "mutation=NONE",
+            "mutation=NONE admission=LISTENER_CAPABILITY",
+            "diagnostic only",
         ),
         "docs/ARCHITECTURE.md": (
             "one sceNetInit",
@@ -221,6 +221,7 @@ def audit_docs(repo_root: Path) -> None:
             "updater is joined and its lease released before DNS teardown",
             "record locks with `F_GETLK`",
             "never rewrites the process AuthID",
+            "not admission authority",
         ),
     }
 
