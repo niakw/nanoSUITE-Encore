@@ -91,7 +91,7 @@ static void test_verified_start_and_clean_stop(const char *profile) {
     assert(supervisor.stop_failure == SUITE_DNS_STOP_NONE);
 }
 
-static void test_lease_failure_prevents_bridge_start(const char *profile) {
+static void test_lease_failure_latches_compromise(const char *profile) {
     suite_dns_supervisor supervisor;
 
     reset_fakes();
@@ -99,20 +99,24 @@ static void test_lease_failure_prevents_bridge_start(const char *profile) {
     suite_dns_supervisor_init(
         &supervisor, profile, 0, 1, 1, &fake_ops);
 
-    assert(suite_dns_supervisor_start(&supervisor) == 1);
+    assert(suite_dns_supervisor_start(&supervisor) == -1);
     assert(acquire_calls == 1);
+    assert(supervisor.compromised);
     assert(!supervisor.lease_active);
     assert(supervisor.bridge.engine == NULL);
     assert(!supervisor.bridge.started);
 
+    /* A later apparent acquire success must not self-heal owner ambiguity. */
     acquire_result = SUITE_SCENET_OK;
-    assert(suite_dns_supervisor_tick(&supervisor) == 0);
-    assert(acquire_calls == 2);
-    assert(supervisor.lease_active);
-    assert(supervisor.bridge.started);
+    assert(suite_dns_supervisor_tick(&supervisor) == -1);
+    assert(acquire_calls == 1);
+    assert(!supervisor.lease_active);
+    assert(supervisor.bridge.engine == NULL);
 
-    assert(suite_dns_supervisor_stop(&supervisor) == 0);
-    assert(release_calls == 1);
+    /* Shutdown remains fail-closed so outer Firewall teardown is retained. */
+    assert(suite_dns_supervisor_stop(&supervisor) == -1);
+    assert(supervisor.stop_failure == SUITE_DNS_STOP_LEASE_FAILED);
+    assert(release_calls == 0);
 }
 
 static void test_release_failure_retains_lease(const char *profile) {
@@ -164,7 +168,7 @@ int main(void) {
     write_profile(profile);
 
     test_verified_start_and_clean_stop(profile);
-    test_lease_failure_prevents_bridge_start(profile);
+    test_lease_failure_latches_compromise(profile);
     test_release_failure_retains_lease(profile);
     test_disabled_and_unprivileged_never_acquire(profile);
 
