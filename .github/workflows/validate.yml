@@ -102,15 +102,19 @@ jobs:
           suite_lock = main.index("nf_ps5_lock_acquire(NF_PS5_LOCK_PATH")
           legacy_guard = main.index("suite_legacy_residents_probe(&legacy_path)")
           log_open = main.index("nf_log_open(")
+          status_preflight = main.index(
+              "suite_global_status_preflight_clear("
+          )
           privilege = main.index(
               "suite_ps5_inspect_authid(&suite_observed_authid)"
           )
           scenet_open = main.index("suite_scenet_ps5_open()")
           if not (
-              suite_lock < legacy_guard < log_open < privilege < scenet_open
+              suite_lock < legacy_guard < log_open <
+              status_preflight < privilege < scenet_open
           ):
               raise SystemExit(
-                  "legacy resident guard does not precede suite side effects"
+                  "startup ownership/status gates do not precede shared SceNet"
               )
 
           packet = runtime.split("static int run_packet_runtime(", 1)[1].split(
