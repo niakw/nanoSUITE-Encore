@@ -16,6 +16,7 @@ This is defense in depth, not an absolute universal protection guarantee.
 - One DNS supervisor owns the DNS SceNet lease and is the only layer allowed to start/tick/stop the DNS bridge.
 - A refused DNS SceNet client lease or ambiguous DNS teardown/release is latched as `COMPROMISED` for the process; nanoSUITE does not self-heal that ownership ambiguity in-place.
 - Final pool destruction and SceNet Term are forbidden while any client lease remains.
+- A failed shared-pool destruction, final SceNet Term, or aggregate-owner consistency check is terminal for the process and is never retried in-place.
 - A refused Firewall updater lease is treated as a shared-owner compromise, not as an optional update failure.
 - An ambiguous Firewall updater lease release is latched for the process; nanoSUITE retains the lease marker and never retries that release in-place.
 - A stalled Firewall update worker retains its SceNet lease, so abnormal shutdown cannot terminate shared networking underneath live native resolver code.
