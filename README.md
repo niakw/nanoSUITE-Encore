@@ -167,7 +167,7 @@ The integration is deterministic and pinned in [`COMPONENTS.lock`](COMPONENTS.lo
 - PS5 Payload SDK: `4122b714c7e7a9449d403812b9d640bf7a55af3f`
 - BearSSL TLS source: `7bea48e5e850ab4cafbe68d3765cdaba13a86d6f`
 
-Every candidate package contains a build manifest recording these pins plus the exact nanoSUITE source SHA. The transform also verifies that the pinned nanoFIREWALL BearSSL build script names that exact BearSSL commit before the manifest is generated.
+Every candidate package contains a build manifest recording these pins plus the exact nanoSUITE source SHA and a semantic SHA-256 of the complete canonical `COMPONENTS.lock`. The transform also verifies that the pinned nanoFIREWALL BearSSL build script names that exact BearSSL commit before the manifest is generated.
 
 ## Firmware qualification
 
