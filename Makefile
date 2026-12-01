@@ -6,6 +6,7 @@ LIFECYCLE_TEST := $(BUILD_DIR)/test_suite_lifecycle
 DNS_POLICY_TEST := $(BUILD_DIR)/test_dns_policy
 DNS_WIRE_TEST := $(BUILD_DIR)/test_dns_wire
 DNS_UPSTREAM_TEST := $(BUILD_DIR)/test_dns_upstream
+NET_OWNER_TEST := $(BUILD_DIR)/test_suite_net_owner
 
 .PHONY: all test generate check-generated clean
 
@@ -26,17 +27,21 @@ $(DNS_WIRE_TEST): src/dns_wire.c src/dns_wire.h src/dns_policy.c src/dns_policy.
 $(DNS_UPSTREAM_TEST): src/dns_upstream.c src/dns_upstream.h src/dns_wire.c src/dns_wire.h src/dns_policy.c src/dns_policy.h src/dns_mask.h src/generated/dns_mandatory_masks.inc tests/test_dns_upstream.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -Isrc -o $@ src/dns_policy.c src/dns_wire.c src/dns_upstream.c tests/test_dns_upstream.c
 
+$(NET_OWNER_TEST): src/suite_net_owner.c src/suite_net_owner.h tests/test_suite_net_owner.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -Isrc -o $@ src/suite_net_owner.c tests/test_suite_net_owner.c
+
 generate:
 	python3 tools/generate_dns_policy.py
 
 check-generated:
 	python3 tools/generate_dns_policy.py --check
 
-test: check-generated $(LIFECYCLE_TEST) $(DNS_POLICY_TEST) $(DNS_WIRE_TEST) $(DNS_UPSTREAM_TEST)
+test: check-generated $(LIFECYCLE_TEST) $(DNS_POLICY_TEST) $(DNS_WIRE_TEST) $(DNS_UPSTREAM_TEST) $(NET_OWNER_TEST)
 	./$(LIFECYCLE_TEST)
 	./$(DNS_POLICY_TEST)
 	./$(DNS_WIRE_TEST)
 	./$(DNS_UPSTREAM_TEST)
+	./$(NET_OWNER_TEST)
 	python3 tools/check_components.py COMPONENTS.lock
 
 clean:
