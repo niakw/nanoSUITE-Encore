@@ -2,39 +2,47 @@
 
 nanoSUITE Encore combines two complementary layers:
 
-1. packet/routing enforcement from nanoFIREWALL Encore;
+1. native packet/routing enforcement from nanoFIREWALL Encore;
 2. DNS/hostname policy from nanoDNS Encore.
 
-This improves defense in depth but does **not** make an absolute "total protection" guarantee.
+This is defense in depth, not an absolute universal protection guarantee.
 
-## Strict-mode invariants
+## Core invariants
 
-- Firewall admission occurs before DNS admission.
-- DNS failure never causes automatic firewall teardown.
-- DNS success never upgrades a degraded/compromised firewall to global VERIFIED.
-- Shared SceNet teardown is forbidden while either component retains an unresolved native ownership obligation.
+- One process owns the integrated runtime.
+- One shared SceNet owner performs process-level Init/Term.
+- One shared 64 KiB SceNet pool supports socket-based DNS operation.
+- Every Firewall backend and the DNS worker owns an explicit SceNet lease while active.
+- Final pool destruction and SceNet Term are forbidden while any client lease remains.
+- Firewall admission precedes DNS global verification.
+- DNS success never upgrades a failed Firewall.
+- DNS failure never automatically tears down an already verified Firewall during runtime.
+- DNS worker teardown is completed before native Firewall restoration.
+- If DNS teardown or its lease release is ambiguous, normal Firewall/SceNet teardown is aborted.
 - Broad route flushes are forbidden.
-- Component rollback must be ownership-scoped and independently verified.
-- A single instance lock owns the integrated runtime.
-- The final release must use a single status contract and single shutdown authority.
+- Native cleanup remains ownership-scoped.
+- Global suite status is removed before network teardown so a stale VERIFIED record cannot survive a controlled shutdown.
 
-## Firmware boundary
+## Parent-code preservation
 
-The parent projects have firmware-13.60 evidence. nanoSUITE itself has **no hardware qualification yet** because integrating them into one process changes lifecycle, socket and network ownership.
+The highest-risk Firewall algorithms are not rewritten. A deterministic transform is applied to the pinned validated v0.1.1 source.
 
-A future console test must validate at minimum:
+The complete parent Python contract suite is executed against the transformed source. Exactly two standalone lifecycle assertions are translated from backend-local SceNet calls to equivalent shared-lease assertions.
 
-- clean startup;
-- firewall packet-effect proof;
-- DNS protected and permitted queries;
-- no duplicate port-53 listener;
-- resident heartbeat;
-- normal shutdown;
-- cold restart;
-- default-route restoration;
-- no stale native selective routes;
-- no filesystem repair warning.
+## DNS policy safety
 
-## Other firmware
+Mandatory policy is evaluated before configurable exceptions and overrides. A mandatory protected name cannot fall through to upstream resolution.
 
-Other exploitable PS5 firmware versions may be tested once an integrated console build exists. Results must include firmware, build SHA, suite mode, logs/status and shutdown behavior. Positive reports are evidence, not automatic qualification.
+Upstream replies must match the request identity and are rejected if protected aliases/names appear in supported name-bearing records.
+
+## Filesystem safety
+
+Runtime config/status publication uses bounded files and no-follow/openat-style operations where implemented. The global suite status is published atomically.
+
+## Qualification boundary
+
+A successful CI build is not hardware qualification.
+
+nanoSUITE must be retested as one integrated binary on firmware 13.60 for startup, packet effect, DNS behavior, shutdown and restart before a release.
+
+Other firmware versions remain unqualified until independently tested.

@@ -1,0 +1,79 @@
+# Installation and console-test guide
+
+> nanoSUITE is currently an integrated **candidate**, not a released/qualified payload.
+
+## Candidate layout
+
+The CI artifact is one ZIP. Extract its `data/` tree at the PS5 filesystem root.
+
+Expected files include:
+
+```text
+/data/pldmgr/payloads/local/nanosuite/nanosuite.elf
+/data/nanosuite/nanosuite.ini
+/data/nanosuite/nanodns4096.ini
+/data/nanosuite/build-manifest.json
+/data/nanosuite/firewall/...
+```
+
+Do not run standalone nanoFIREWALL or standalone nanoDNS at the same time as nanoSUITE. The integrated payload is intended to own both functions.
+
+## Console DNS settings
+
+For DNS protection, configure the console DNS to loopback as required by nanoDNS Encore:
+
+```text
+127.0.0.1
+```
+
+The integrated DNS worker binds the local DNS listener; the upstream resolvers remain configured in the DNS profile.
+
+## First qualification target
+
+Use **PS5 firmware 13.60** first. That is where both parent projects have real hardware evidence.
+
+Before treating nanoSUITE as qualified, verify the exact candidate SHA in:
+
+- `/data/nanosuite/nanosuite.log`;
+- `/data/nanosuite/build-manifest.json`.
+
+## Evidence to collect
+
+After a manual launch, collect:
+
+```text
+/data/nanosuite/nanosuite.log
+/data/nanosuite/nanosuite.prev.log
+/data/nanosuite/status.bin
+/data/nanosuite/firewall/network-rejected.log
+/data/nanosuite/firewall/network-rejected.prev.log
+/data/nanosuite/build-manifest.json
+```
+
+Do not publish private network identifiers or account information.
+
+## Initial test sequence
+
+Use a single candidate build for the sequence.
+
+1. Launch nanoSUITE manually.
+2. Confirm one resident and no standalone nanoDNS/nanoFIREWALL resident.
+3. Confirm log reports shared SceNet ready.
+4. Confirm DNS reports verified with the expected mandatory count.
+5. Confirm the global status is present and combined state is correct.
+6. Verify a mandatory protected A name returns `0.0.0.0`.
+7. Verify a permitted name resolves through upstream DNS.
+8. Verify the Firewall target is blocked through the native selective packet-effect path.
+9. Keep the resident active long enough to observe reconciliation.
+10. Stop normally.
+11. Confirm DNS drains before Firewall restoration in the log.
+12. Cold start and verify normal network state is restored before relaunch.
+13. Relaunch the same candidate and verify no stale ownership failure.
+
+## Shutdown warning
+
+If nanoSUITE reports a compromised DNS worker, route recovery or SceNet lifecycle, do not repeatedly relaunch different payloads on top of that state. Preserve the logs and reboot/network-reset as directed by the runtime diagnostics.
+
+## Other firmware
+
+Other exploitable PS5 firmware tests are welcome **after** the 13.60 integrated baseline is established. Report the exact firmware, candidate SHA, configuration, logs/status and shutdown outcome.

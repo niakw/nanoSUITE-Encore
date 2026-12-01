@@ -1,62 +1,88 @@
 # Integration roadmap
 
-## Phase 1 — coordinator foundation (current)
+## Phase 1 — coordinator foundation
 
-- [x] empty repository initialized on main;
-- [x] component evidence/source pins;
-- [x] shared component result vocabulary;
-- [x] suite lifecycle state machine;
-- [x] firewall-first startup contract;
-- [x] DNS-degraded fail-closed behavior;
-- [x] DNS -> firewall -> shared-network shutdown contract;
-- [x] host lifecycle tests;
-- [x] unified config sketch;
-- [x] component source import tooling.
+- [x] repository initialized on `main`;
+- [x] exact component evidence/source pins;
+- [x] fail-closed component result vocabulary;
+- [x] startup/shutdown state-machine contracts;
+- [x] host tests and sanitizers;
+- [x] deterministic component import/transform tooling.
 
-## Phase 2 — DNS extraction
+## Phase 2 — nanoDNS extraction
 
-- [x] extract mandatory DNS policy into a generated reusable module;
-- [x] extract hardened DNS wire parser / local mandatory deny response builder;
-- [x] extract upstream response identity / protected-alias validation;
-- [ ] split remaining nanoDNS process lifecycle from DNS listener/runtime;
-- [ ] create `dns_engine` API;
-- [ ] remove independent SceNet init/term from the engine;
-- [x] preserve mandatory 1719-mask policy parity;
-- [ ] preserve preferred `nanodns4096.ini` semantics;
-- [ ] host-test wire/parser/upstream behavior through the new API.
+- [x] import the 1,719-rule mandatory profile;
+- [x] deterministic mandatory-policy generation;
+- [x] skip duplicate mandatory profile rules in dynamic RAM;
+- [x] hardened DNS wire parser;
+- [x] local A=0.0.0.0 and NODATA deny responses;
+- [x] upstream response identity validation;
+- [x] protected alias validation across Answer/Authority/Additional;
+- [x] bounded upstream failover;
+- [x] strict config parser and preferred `nanodns4096.ini` semantics;
+- [x] reusable `dns_engine` API;
+- [x] dedicated DNS worker;
+- [x] remove signal/lock/SceNet lifecycle ownership from DNS engine;
+- [x] real UDP host integration test;
+- [x] sanitizer coverage.
 
-## Phase 3 — firewall adapter
+## Phase 3 — nanoFIREWALL integration
 
-- [ ] wrap v0.1.1 runtime as `firewall_engine`;
-- [ ] preserve exact native selective route behavior;
-- [ ] move top-level signal/status ownership to suite;
-- [ ] make SceNet ownership injectable/shared;
-- [ ] retain all firewall contract tests.
+Rather than rewriting the validated Firewall orchestration into a new implementation, nanoSUITE uses the pinned v0.1.1 runtime as the integration host and applies a deterministic, fail-closed transform.
 
-## Phase 4 — one PS5 ELF
+- [x] pin v0.1.1 validated Firewall runtime;
+- [x] preserve native selective IPv4 qualification;
+- [x] preserve already-fail-closed IPv6 handling;
+- [x] preserve defaultless split transport;
+- [x] preserve previous-generation native route recovery;
+- [x] preserve route reconciliation;
+- [x] preserve carriers → deny routes → default route → IPFW restore order;
+- [x] replace backend-local SceNet Init/Term with shared leases;
+- [x] route route-guard/native-selective/dump/Sony-adapter through shared owner;
+- [x] give DNS worker its own shared SceNet lease;
+- [x] run the complete parent Firewall Python contract suite on transformed sources;
+- [x] translate only the two standalone SceNet ownership assertions to shared-lease equivalents.
 
-- [ ] suite main / process label;
-- [ ] one resident lock;
-- [ ] one SceNet pool/lifecycle;
-- [ ] one log pair;
-- [ ] one status wire;
-- [ ] one configuration root;
-- [ ] PS5 SDK build;
-- [ ] package exactly one ELF + config/policy files.
+## Phase 4 — one PS5 runtime
+
+- [x] one ELF;
+- [x] process label `nanosuite`;
+- [x] one singleton lock;
+- [x] one shared SceNet Init/Term;
+- [x] one shared 64 KiB SceNet socket pool;
+- [x] one root configuration;
+- [x] atomic Firewall config projection;
+- [x] one primary log pair;
+- [x] public global 80-byte status wire;
+- [x] Firewall + DNS component health projection;
+- [x] exact component + SDK build manifest;
+- [x] pinned PS5 SDK build;
+- [x] one candidate ZIP artifact;
+- [ ] final offline audit of generated installation tree and documentation.
 
 ## Phase 5 — console qualification
 
-Firmware 13.60 first:
+**Firmware 13.60 first.**
 
-- [ ] startup and resident heartbeat;
-- [ ] firewall selective block test;
-- [ ] DNS protected A test;
-- [ ] permitted upstream A test;
-- [ ] IPv6 fail-closed behavior;
-- [ ] normal shutdown;
-- [ ] restart after shutdown;
-- [ ] stale-route recovery;
+Required evidence:
+
+- [ ] exact candidate/build SHA confirmed in log and manifest;
+- [ ] single resident / no duplicate Firewall or nanoDNS payload;
+- [ ] shared SceNet init + pool startup succeeds;
+- [ ] Firewall selective packet-effect transition succeeds;
+- [ ] 5,478-class native deny route path/readback remains correct for current database;
+- [ ] DNS listener starts on IPv4 loopback;
+- [ ] mandatory protected A query returns local 0.0.0.0;
+- [ ] protected AAAA/other query returns NODATA;
+- [ ] permitted upstream A query succeeds;
+- [ ] protected upstream alias cannot bypass DNS policy;
+- [ ] global `status.bin` reports correct combined state;
+- [ ] IPv6 remains fail-closed when unqualified;
+- [ ] normal shutdown drains DNS before Firewall restore;
+- [ ] shared pool is destroyed before final SceNet Term;
+- [ ] cold restart after clean shutdown;
+- [ ] stale-route recovery after intentionally interrupted prior generation;
 - [ ] no duplicate listener/process;
-- [ ] extended stability.
+- [ ] extended stability/reconciliation run.
 
-Only after that should a normal GitHub release be considered.
+Only after console qualification should a normal GitHub release be considered.

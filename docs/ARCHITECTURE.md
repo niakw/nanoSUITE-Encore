@@ -1,150 +1,133 @@
 # nanoSUITE Encore architecture
 
-## Objective
+## Design choice
 
-nanoSUITE Encore integrates nanoFIREWALL Encore and nanoDNS Encore into **one resident PS5 process**. The design intentionally avoids a launcher that merely starts two existing payloads.
+nanoSUITE does **not** reimplement the validated Firewall algorithms. The build checks out the exact validated nanoFIREWALL v0.1.1 runtime and applies a deterministic integration transform.
 
-The integrated runtime owns:
+This minimizes change in the highest-risk code: route ownership, native selective enforcement, IPFW state and recovery remain the parent implementation. nanoSUITE replaces process-level ownership and adds the extracted DNS engine.
 
-- one process/instance lock;
-- one signal/shutdown authority;
-- one SceNet lifecycle;
-- one interface/route census;
-- one global status record;
-- one log rotation policy;
-- one configuration root;
-- one ordered component lifecycle.
-
-The firewall and DNS implementations remain separately testable engines with explicit APIs.
-
-## Layering
+## Process layout
 
 ```text
-suite_main
-   |
-   +-- suite_runtime / status / config / log
-   |
-   +-- suite_net_runtime
-   |      +-- sceNetInit / pool ownership
-   |      +-- topology snapshot
-   |      +-- monotonic clock / stop signal
-   |
-   +-- firewall_engine
-   |      +-- IPFW transaction
-   |      +-- default-route containment
-   |      +-- native selective routes
-   |      +-- firewall reconciliation
-   |
-   +-- dns_engine
-          +-- UDP :53 listeners
-          +-- mandatory masks
-          +-- selected INI policy
-          +-- bounded upstream resolver
-          +-- DNS response validation
+runtime_main (validated Firewall orchestration, transformed)
+  |
+  +-- global suite config / status / identity
+  |
+  +-- suite_scenet_ps5
+  |     +-- one dlopen(libSceNet)
+  |     +-- one sceNetInit
+  |     +-- one 64 KiB sceNetPoolCreate("nanosuite")
+  |     +-- client leases
+  |     +-- pool destroy after last client
+  |     +-- one sceNetTerm
+  |
+  +-- Firewall backends
+  |     +-- route containment lease
+  |     +-- native selective lease
+  |     +-- dump observer lease
+  |     +-- qualified Sony adapter lease
+  |
+  +-- DNS bridge
+        +-- DNS SceNet lease
+        +-- DNS worker thread
+        +-- dns_config
+        +-- dns_policy
+        +-- dns_wire
+        +-- dns_request
+        +-- dns_upstream
 ```
 
-## Component API
+## SceNet ownership
 
-Every engine must expose bounded lifecycle operations:
+The standalone parents both interact with networking lifecycle. In nanoSUITE, only `suite_scenet_ps5` owns process-level Init/Term.
 
-```c
-prepare(ctx)
-start(ctx)
-verify(ctx)
-tick(ctx)
-stop(ctx)
-```
+The owner also creates one 64 KiB SceNet pool because the validated nanoDNS 13.60 runtime requires that pool before opening its sockets.
 
-Operations return one of:
+Client leases are counted independently. Final Term is refused while any client remains.
 
-- `OK` — postcondition is proven;
-- `RETRYABLE` — not active, safe to retry;
-- `FAILED_CLEAN` — failed with no remaining native ownership obligation;
-- `COMPROMISED` — native state may have changed and broad cleanup is forbidden.
+If pool destruction or Term is ambiguous, the owner reports failure rather than clearing its state.
 
-This distinction is mandatory. A component may not return `FAILED_CLEAN` after a partial native mutation unless it has independently verified rollback.
+## DNS isolation from Firewall reconciliation
 
-## Startup ordering
+The DNS worker owns only DNS listener/upstream sockets and read-only policy/config state.
 
-1. suite lock and configuration;
-2. shared network context;
-3. topology inventory;
-4. firewall prepare/start/verify;
-5. DNS prepare/start/verify;
-6. global VERIFIED publication;
-7. resident reconcile loop.
+It does **not** own:
 
-The DNS engine is never admitted before firewall verification in strict mode.
+- signals;
+- singleton lock;
+- process label;
+- SceNet Init/Term;
+- SceNet pool lifecycle;
+- Firewall routes;
+- IPFW state;
+- global status publication.
 
-### DNS failure
+Upstream waits are bounded and sliced. A slow resolver therefore does not block the main Firewall reconciliation loop.
 
-A DNS listener/config/upstream failure **does not tear down a verified firewall**. The suite enters `DEGRADED_DNS`, keeps firewall protection active and may retry DNS.
+## Policy precedence
 
-### Firewall failure
+For each DNS request:
 
-A clean pre-activation firewall failure prevents DNS startup.
+1. parse exactly one valid IN question;
+2. mandatory compiled policy;
+3. configurable exception;
+4. configurable dynamic override;
+5. upstream resolver failover;
+6. SERVFAIL if no validated upstream response is available.
 
-A compromised firewall failure keeps the shared network context alive so the firewall adapter retains the authority required for an explicit verified restoration. nanoSUITE must not call `sceNetTerm` underneath unresolved native state.
+Mandatory rules can never fall through to upstream resolution. Responses from upstreams are rejected if identity does not match the query or if protected names appear through relevant DNS alias/name records.
 
-## Shutdown ordering
+## Configuration projection
 
-The outer suite shutdown is:
+`/data/nanosuite/nanosuite.ini` is the authoritative control configuration.
 
-```text
-DNS stop/drain
-  -> firewall stop
-       -> firewall-owned split carriers removed
-       -> firewall-owned deny routes removed
-       -> captured default route restored and verified
-       -> IPFW restored last
-  -> shared network context close
-  -> suite status remove
-  -> suite lock release
-```
+At startup it is strictly parsed and projected atomically to the pinned Firewall parser format under `/data/nanosuite/firewall/nanofirewall.ini`.
 
-The firewall engine retains its own internal fail-closed teardown order. nanoSUITE does not duplicate or bypass that logic.
+The large DNS policy stays in `nanodns4096.ini`. Its standard 1,719 mandatory entries are already compiled into the ELF, so exact duplicate 0.0.0.0 rules are not allocated again dynamically.
 
-## Shared SceNet ownership
+## Status
 
-This is the main integration change compared with two standalone payloads.
+The public global status is `/data/nanosuite/status.bin`.
 
-Standalone nanoDNS currently initializes/terminates SceNet itself. Standalone nanoFIREWALL owns its own native network lifecycle. nanoSUITE must extract those concerns behind adapters so that **only suite_net_runtime owns process-level SceNet init/term**.
+It is an 80-byte fixed wire record with:
 
-Component engines may receive access to sockets/native APIs through the shared context, but they may not independently terminate the process-wide network service.
+- magic/schema/size;
+- boot identity;
+- writer PID;
+- global suite state;
+- Firewall controller state;
+- Firewall assurance kind;
+- DNS state;
+- monotonic timestamp;
+- sequence;
+- heartbeat;
+- DNS runtime flags;
+- DNS query/local-response counters;
+- CRC32.
 
-## Configuration
+Publication is temp-file + fsync + atomic rename. Shutdown removes the public status before Firewall/native network teardown.
 
-The target root is:
+The internal Firewall component may retain its own private status record under `/data/nanosuite/firewall/` for component diagnostics.
 
-```text
-/data/nanosuite/
-  nanosuite.ini
-  nanodns4096.ini
-  status.bin
-  nanosuite.log
-  nanosuite.prev.log
-  resident.lock
-  firewall/
-    allow-ip.db
-    deny-ip.db
-    allow-active.db
-    deny-active.db
-    ...
-```
+## Shutdown
 
-There is no plan to have the integrated runtime simultaneously mutate the standalone `/data/nanofirewall` and `/data/nanodns` trees.
+Normal order:
 
-## Status model
+1. DNS worker stop and join;
+2. DNS shared SceNet lease release;
+3. public suite status removal;
+4. selective route restoration;
+5. default-route restoration;
+6. IPFW restoration;
+7. remaining component leases release;
+8. shared SceNet pool destroy;
+9. final SceNet Term;
+10. log/lock cleanup.
 
-The final status wire will report component state separately, for example:
-
-- firewall: VERIFIED / DEGRADED / COMPROMISED;
-- firewall assurance: ROUTE_ISOLATION_V1 / NATIVE_SELECTIVE_V1 / PACKET_FILTER_V1;
-- DNS: VERIFIED / DEGRADED / DISABLED;
-- global: VERIFIED only when every required layer is verified.
-
-A DNS-only success can never mask a compromised firewall.
+A failed DNS worker join or DNS lease release takes a terminal fail-closed path. It does not continue into normal Firewall teardown.
 
 ## Evidence boundary
 
-nanoSUITE is new code. Parent-project evidence is input evidence, not suite qualification. Firmware 13.60 must be retested after the shared lifecycle and single-ELF integration are complete.
+A green host/PS5 build proves source contracts, parent-regression coverage, compilation and packaging. It does **not** prove console packet effects.
+
+The integrated ELF must be qualified again on real firmware 13.60 before release.

@@ -1,0 +1,98 @@
+# nanoSUITE global status contract
+
+## Authority
+
+The public status file is:
+
+```text
+/data/nanosuite/status.bin
+```
+
+It represents the **combined suite**, not only Firewall.
+
+The Firewall component may keep a private internal status under `/data/nanosuite/firewall/status.bin`; consumers should use the root nanoSUITE status for overall health.
+
+## Wire format
+
+Schema 1 is exactly **80 bytes**, little-endian for integer fields.
+
+| Offset | Size | Field |
+|---:|---:|---|
+| 0 | 4 | magic `NSU1` |
+| 4 | 2 | schema version |
+| 6 | 2 | wire size |
+| 8 | 8 | boot seconds |
+| 16 | 8 | boot microseconds |
+| 24 | 4 | writer PID |
+| 28 | 1 | global state |
+| 29 | 1 | Firewall controller state |
+| 30 | 1 | Firewall assurance |
+| 31 | 1 | DNS state |
+| 32 | 8 | monotonic milliseconds |
+| 40 | 8 | sequence |
+| 48 | 4 | heartbeat milliseconds |
+| 52 | 4 | flags |
+| 56 | 8 | DNS query count |
+| 64 | 8 | DNS local-response count |
+| 72 | 4 | reserved, zero |
+| 76 | 4 | CRC32 over bytes 0..75 |
+
+## Global states
+
+- `STARTING`
+- `VERIFIED`
+- `DEGRADED_DNS`
+- `DEGRADED_FIREWALL`
+- `COMPROMISED`
+
+`VERIFIED` requires a verified Firewall state with a non-zero assurance and DNS either disabled by configuration or independently verified.
+
+## Firewall assurance
+
+The byte preserves the nanoFIREWALL assurance vocabulary:
+
+- 0 — none;
+- 1 — route isolation v1;
+- 2 — packet filter v1;
+- 3 — native selective v1.
+
+DNS health can never create or upgrade Firewall assurance.
+
+## DNS states
+
+- 0 — disabled;
+- 1 — verified;
+- 2 — degraded/retrying;
+- 3 — compromised.
+
+A verified DNS state requires the worker alive and the IPv4 listener active.
+
+## Flags
+
+- bit 0 — DNS enabled;
+- bit 1 — DNS worker alive;
+- bit 2 — IPv4 listener active;
+- bit 3 — IPv6 listener active.
+
+## Publication
+
+The record is encoded with zeroed reserved bytes and CRC32, written to a unique temporary file in `/data/nanosuite`, fsynced, atomically renamed to `status.bin`, then the directory is fsynced.
+
+A publication error removes the potentially stale public status.
+
+The status is removed before normal native network teardown and on terminal abnormal paths controlled by nanoSUITE.
+
+## Validation guidance
+
+A consumer should reject:
+
+- wrong magic/version/size;
+- CRC failure;
+- impossible state combinations;
+- a record from another boot;
+- dead writer PID;
+- replayed/non-increasing sequence;
+- monotonic timestamp in the future;
+- heartbeat older than its accepted age budget.
+
+The repository unit tests cover wire semantics, CRC and real atomic file publication.

@@ -3,9 +3,9 @@
 # nanoSUITE Encore
 ### All-in-one PS5 network protection · nanoFIREWALL Encore + nanoDNS Encore
 
-**One resident. One lifecycle. Two protection layers.**
+**One resident. One shared network lifecycle. Two independent protection layers.**
 
-> Early integration development. No public release yet.
+> Integrated console candidate in development. No public release yet.
 
 </div>
 
@@ -13,107 +13,158 @@
 
 ## What nanoSUITE Encore is
 
-**nanoSUITE Encore** is the all-in-one integration project for:
+**nanoSUITE Encore** combines the validated building blocks of:
 
-- **[nanoFIREWALL-Encore](https://github.com/niakw/nanoFIREWALL-Encore)** — packet/routing enforcement;
-- **[nanoDNS-Encore](https://github.com/niakw/nanoDNS-Encore)** — DNS/hostname policy.
+- **[nanoFIREWALL-Encore](https://github.com/niakw/nanoFIREWALL-Encore)** — native PS5 packet/routing enforcement;
+- **[nanoDNS-Encore](https://github.com/niakw/nanoDNS-Encore)** — local DNS/hostname policy.
 
-The goal is not to bundle two unrelated ELF files. nanoSUITE is being designed as **one PS5 resident payload** with one startup sequence, one network lifecycle, one status contract, one configuration root and one coordinated shutdown path.
+The target is not a launcher containing two payloads. The current CI already produces **one PS5 ELF** containing the Firewall runtime and the extracted DNS engine.
 
-That lets both layers cooperate instead of independently initializing networking, logging, locks and shutdown state.
+The integration deliberately keeps the two security layers logically separate: DNS cannot claim that Firewall is healthy, and a DNS failure cannot tear down an already verified Firewall.
 
-## Why integrate them?
+## Current implementation state
 
-The standalone projects intentionally remain independent, but an integrated runtime can do better when both are wanted:
+The repository currently has:
 
-| Separate payloads | nanoSUITE target |
+- one integrated PS5 ELF build;
+- one process label: `nanosuite`;
+- one singleton runtime;
+- one shared `sceNetInit` / `sceNetTerm` lifecycle;
+- one shared **64 KiB SceNet socket pool**, matching nanoDNS 13.60 requirements;
+- explicit SceNet client leases for Firewall backends and the DNS worker;
+- a dedicated DNS worker so upstream DNS latency cannot stall Firewall reconciliation;
+- one global `nanosuite.ini`;
+- a generated Firewall config projection under the suite runtime tree;
+- the full **1,719-rule** nanoDNS mandatory policy with deterministic generation;
+- DNS parser, local deny replies, upstream validation and failover extracted from the nanoDNS codebase;
+- one public global suite status contract at `/data/nanosuite/status.bin`;
+- one main log pair at `/data/nanosuite/nanosuite.log` and `nanosuite.prev.log`;
+- a single installation ZIP produced by CI.
+
+The transformed Firewall source is also run through the parent nanoFIREWALL Python contract suite. Only the two standalone assertions that literally require backend-local SceNet Init/Term are translated to the equivalent shared-lease assertions; every other parent assertion runs unchanged.
+
+## Why integration is more efficient
+
+| Separate residents | nanoSUITE |
 |---|---|
-| Two resident processes | **One resident process** |
-| Separate SceNet lifecycle | **One shared network lifecycle** |
-| Separate health/status files | **One global health contract** |
-| Firewall starts independently from DNS | **Firewall protection established before DNS service admission** |
-| Two shutdown paths | **DNS drain → firewall restore → shared network close** |
-| Duplicate topology/config work | **Shared discovery and bounded caches** |
-| Cross-layer state inferred indirectly | **Explicit firewall + DNS component states** |
+| Two processes | **One process** |
+| Multiple network lifecycles | **One SceNet Init/Term** |
+| nanoDNS owns a separate SceNet pool | **One shared socket pool** |
+| Independent lifecycle state | **Explicit component state + global status** |
+| Firewall and DNS shutdown independently | **DNS drain → DNS lease release → Firewall restore → pool destroy → SceNet Term** |
+| 1,719 mandatory masks may also be loaded dynamically | **Compiled mandatory policy; duplicate profile entries are skipped in RAM** |
+| DNS timeout can occupy its resident loop | **Dedicated DNS worker; Firewall reconciliation remains independent** |
 
-## Architecture target
+## Runtime architecture
 
 ```text
-                         nanoSUITE Encore
+                       nanoSUITE Encore
                               │
-                    ┌─────────┴─────────┐
-                    │  Suite coordinator │
-                    │ lifecycle / status │
-                    └─────────┬─────────┘
+               one process / one singleton lock
                               │
-                    shared SceNet context
+                   shared SceNet owner
+                Init + 64 KiB socket pool
                               │
-             ┌────────────────┴────────────────┐
-             │                                 │
-   nanoFIREWALL engine                 nanoDNS engine
-   IPFW + native routes                local UDP DNS :53
-   /0 containment                      mandatory masks
-   split transport                     upstream resolver
-   packet-effect proof                 reply validation
-             │                                 │
-             └────────────────┬────────────────┘
+          ┌───────────────────┴───────────────────┐
+          │                                       │
+ nanoFIREWALL runtime                       DNS worker
+ IPFW + native routes                  UDP :53 + upstreams
+ route containment                     1,719 mandatory masks
+ split transport                       reply/alias validation
+ recovery/reconciliation               bounded failover
+          │                                       │
+          └───────────────────┬───────────────────┘
                               │
-                        PS5 network stack
-                              │
-                        LAN / Internet
+                       PS5 network stack
 ```
 
-### Startup contract
+### Strict startup
 
-1. acquire the suite instance lock;
-2. initialize the shared network/runtime context once;
-3. discover interfaces/routes;
-4. start and verify the firewall layer;
-5. only then start the DNS listener;
-6. publish global suite status only after each enabled layer reports its own state;
-7. remain resident and reconcile both layers.
+1. install signal handling;
+2. acquire the nanoSUITE singleton;
+3. open the main log;
+4. load and validate `nanosuite.ini`;
+5. atomically project the Firewall configuration;
+6. prepare required privilege context;
+7. initialize the single shared SceNet owner and socket pool;
+8. admit and verify Firewall;
+9. acquire the DNS SceNet lease;
+10. start and verify DNS;
+11. publish the global suite status;
+12. enter Firewall reconciliation + DNS worker operation.
 
-### Shutdown contract
+DNS is never allowed to upgrade a failed Firewall to global `VERIFIED`.
 
-1. stop accepting new DNS work and drain DNS sockets;
-2. close DNS listeners/upstream sockets;
-3. restore nanoFIREWALL-owned routing state using its verified fail-closed teardown;
-4. restore managed IPFW state last inside the firewall engine;
-5. release the shared network context once;
-6. remove the suite status record and release the suite lock.
+### Fail-closed shutdown
 
-**A DNS startup failure must never remove an already-active firewall just to make the suite appear healthy.** The suite remains resident in a degraded/fail-closed state and can retry DNS or wait for an explicit controlled stop.
+Normal shutdown is ordered:
 
-## Component pins
+```text
+DNS worker stop/drain
+  -> DNS SceNet lease release
+  -> public suite status removal
+  -> native selective carriers/routes restore
+  -> default-route restoration
+  -> IPFW restoration
+  -> remaining SceNet client leases release
+  -> shared socket pool destroy
+  -> one final sceNetTerm
+```
 
-Initial integration work starts from known project states:
+If DNS worker teardown or its SceNet lease release is not proven, nanoSUITE **does not proceed with normal Firewall restoration or SceNet termination**. The process exits with the fail-closed kernel state intentionally retained for next-start recovery.
 
-- nanoFIREWALL Encore **v0.1.1**, validated release runtime commit `f46893df0efabc1d93ce98b373a76e7d85f320cd`;
-- nanoDNS Encore **v0.4-13.60.4**, validated release commit `41e0867ff935b9effff071a86b98d5708850db29`, with later source evolution tracked separately.
+## Filesystem layout
 
-Exact source/evidence pins are stored in [`COMPONENTS.lock`](COMPONENTS.lock).
+```text
+/data/pldmgr/payloads/local/nanosuite/
+  nanosuite.elf
 
-## Firmware status
+/data/nanosuite/
+  nanosuite.ini
+  nanodns4096.ini
+  nanosuite.lock                 # runtime
+  nanosuite.log                  # runtime
+  nanosuite.prev.log             # runtime
+  status.bin                     # public runtime status
+  build-manifest.json
+  firewall/
+    nanofirewall.ini             # generated from nanosuite.ini at startup
+    denylist.ini / allowlist.ini
+    deny-ip.db / allow-ip.db
+    *-active.db                  # runtime caches
+    status.bin                   # internal Firewall component status
+    network-rejected*.log        # Firewall diagnostic journal
+```
 
-The parent projects have real-console evidence on **PS5 firmware 13.60**. nanoSUITE itself is a new integrated runtime and therefore starts with **no inherited hardware qualification**: it must earn its own console evidence after the component adapters and shared lifecycle are complete.
+The global status is the public nanoSUITE health authority. The Firewall component status remains an internal diagnostic.
 
-Tests on other exploitable PS5 firmware versions will be welcome once a console-test build exists.
+## Component provenance
 
-## Current development phase
+The integration is deterministic and pinned in [`COMPONENTS.lock`](COMPONENTS.lock).
 
-Phase 1 establishes:
+- nanoFIREWALL validated runtime: `f46893df0efabc1d93ce98b373a76e7d85f320cd`
+- nanoDNS validated release: `41e0867ff935b9effff071a86b98d5708850db29`
+- nanoDNS integration source: `697e8f7c362954353ea2275dd1bde907c54d19c7`
+- PS5 Payload SDK: `4122b714c7e7a9449d403812b9d640bf7a55af3f`
 
-- the suite coordinator and lifecycle state machine;
-- strict component ordering;
-- fail-closed degraded behavior;
-- component source/evidence pinning;
-- host tests for startup, failure and shutdown ordering;
-- architecture/security documentation.
+Every candidate package contains a build manifest recording these pins plus the exact nanoSUITE source SHA.
 
-Next comes extraction of the standalone DNS runtime into a reusable `dns_engine` API and adaptation of nanoFIREWALL's runtime into a `firewall_engine` API using the suite-owned lifecycle.
+## Firmware qualification
+
+The parent projects have real-console evidence on **PS5 firmware 13.60**. That evidence is valuable input, but **nanoSUITE is a new integrated binary and does not inherit hardware qualification automatically**.
+
+The first nanoSUITE console qualification will therefore be performed again on firmware 13.60 and must cover both layers and their combined shutdown/restart behavior.
+
+Once a console-test build is qualified on 13.60, tests on other exploitable PS5 firmware versions will be welcome.
+
+## Safety boundary
+
+nanoSUITE provides layered DNS + packet/routing protection. It does **not** claim mathematically absolute or universal “total protection”, and it does not claim support for firmware that has not been tested.
+
+See [SECURITY.md](SECURITY.md), [architecture](docs/ARCHITECTURE.md), [status contract](docs/STATUS_CONTRACT.md), [installation/testing](docs/INSTALL.md) and the [roadmap](docs/ROADMAP.md).
 
 ## License
 
-nanoSUITE Encore combines and modifies GPL-3.0 components. The project is distributed under **GPL-3.0** and keeps source provenance explicit.
+GPL-3.0. Source provenance from both parent projects is retained explicitly.
 
 Independent community project. No affiliation with Sony Interactive Entertainment or PlayStation.
