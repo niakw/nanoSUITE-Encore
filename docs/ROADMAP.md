@@ -81,7 +81,7 @@ Required evidence:
 - [ ] protected upstream alias cannot bypass DNS policy;
 - [ ] global `status.bin` reports correct combined state;
 - [ ] IPv6 remains fail-closed when unqualified;
-- [ ] normal shutdown drains DNS before Firewall restore;
+- [ ] normal shutdown drains/releases the Firewall updater, then DNS, before Firewall restore;
 - [ ] shared pool is destroyed before final SceNet Term;
 - [ ] cold restart after clean shutdown;
 - [ ] stale-route recovery after intentionally interrupted prior generation;
