@@ -14,6 +14,7 @@ This is defense in depth, not an absolute universal protection guarantee.
 - One shared 64 KiB SceNet pool supports socket-based DNS operation.
 - Every Firewall backend and the Firewall startup update worker own explicit SceNet leases while active.
 - One DNS supervisor owns the DNS SceNet lease and is the only layer allowed to start/tick/stop the DNS bridge.
+- A refused DNS SceNet client lease or ambiguous DNS teardown/release is latched as `COMPROMISED` for the process; nanoSUITE does not self-heal that ownership ambiguity in-place.
 - Final pool destruction and SceNet Term are forbidden while any client lease remains.
 - A stalled Firewall update worker retains its SceNet lease, so abnormal shutdown cannot terminate shared networking underneath live native resolver code.
 - Firewall admission precedes DNS global verification.
