@@ -468,6 +468,21 @@ def patch_runtime_main(firewall: Path) -> None:
         "    }\n"
         "    free(update.bytes);\n"
         "    puts(\"[nanofirewall] shutdown: update worker drained\");\n"
+        "    {\n"
+        "        int dns_stop=suite_dns_supervisor_stop(&suite_dns);\n"
+        "        if(dns_stop!=0){\n"
+        "            nf_log_printf(\"[nanosuite] shutdown: DNS teardown=%s lease=%s; firewall and shared SceNet intentionally retained\\n\",\n"
+        "                          suite_dns_stop_failure_name(suite_dns.stop_failure),\n"
+        "                          suite_scenet_result_name(suite_dns.last_lease_result));\n"
+        "            if(g_suite_status_ready){suite_status_ps5_remove(&g_suite_status);g_suite_status_ready=0;}\n"
+        "            nf_ps5_status_remove(&app->status);\n"
+        "            nf_reject_log_close();\n"
+        "            nf_log_close();\n"
+        "            _exit(NF_EXIT_SUITE_DNS_STALLED);\n"
+        "        }\n"
+        "        if(g_suite_status_ready){suite_status_ps5_remove(&g_suite_status);g_suite_status_ready=0;}\n"
+        "        nf_log_puts(\"[nanosuite] shutdown: updater drained, DNS worker drained, suite status removed and DNS SceNet lease released before firewall teardown\");\n"
+        "    }\n"
     )
     text = replace_once(
         text, update_shutdown_old, update_shutdown_new,
@@ -520,30 +535,6 @@ def patch_runtime_main(firewall: Path) -> None:
         text, status_loop_marker, status_loop_insert,
         "global suite status heartbeat",
     )
-
-    stop_marker = (
-        "    if(sce_dump_active){\n"
-        "        nf_sce_net_dump_poll(&backend.table);\n"
-    )
-    stop_block = (
-        "    {\n"
-        "        int dns_stop=suite_dns_supervisor_stop(&suite_dns);\n"
-        "        if(dns_stop!=0){\n"
-        "            nf_log_printf(\"[nanosuite] shutdown: DNS teardown=%s lease=%s; firewall and shared SceNet intentionally retained\\n\",\n"
-        "                          suite_dns_stop_failure_name(suite_dns.stop_failure),\n"
-        "                          suite_scenet_result_name(suite_dns.last_lease_result));\n"
-        "            if(g_suite_status_ready){suite_status_ps5_remove(&g_suite_status);g_suite_status_ready=0;}\n"
-        "            nf_ps5_status_remove(&app->status);\n"
-        "            nf_reject_log_close();\n"
-        "            nf_log_close();\n"
-        "            _exit(NF_EXIT_SUITE_DNS_STALLED);\n"
-        "        }\n"
-        "        if(g_suite_status_ready){suite_status_ps5_remove(&g_suite_status);g_suite_status_ready=0;}\n"
-        "        nf_log_puts(\"[nanosuite] shutdown: DNS worker drained, suite status removed and SceNet lease released before firewall teardown\");\n"
-        "    }\n\n"
-        + stop_marker
-    )
-    text = replace_once(text, stop_marker, stop_block, "DNS shutdown injection")
 
     route_start_marker = (
         "    nf_runtime_result result = nf_runtime_start(&runtime);\n"
