@@ -53,7 +53,7 @@ Rather than rewriting the validated Firewall orchestration into a new implementa
 - [x] read-only admission guard against active/unprovable standalone nanoFIREWALL/nanoDNS residents;
 - [x] periodic runtime monitoring for standalone parent lock conflicts on packet and route paths;
 - [x] stale unlocked legacy lock files accepted without deletion;
-- [x] DNS AuthID admission is verification-only; integrated code never rewrites process AuthID;
+- [x] AuthID is read-only diagnostics only; DNS admission is based on the real shared-lease/listener capability path and integrated code never rewrites process AuthID;
 - [x] one shared SceNet Init/Term;
 - [x] one shared 64 KiB SceNet socket pool;
 - [x] one root configuration;
@@ -77,7 +77,7 @@ Required evidence:
 - [ ] stale unlocked parent lock files do not block nanoSUITE startup;
 - [ ] late standalone parent launch is detected during residency and forces compromised/fail-closed retention, including the Sony lease on the route fallback;
 - [ ] single resident / no duplicate Firewall or nanoDNS payload;
-- [ ] loader-provided AuthID is logged as `READY_UNCHANGED` with `mutation=NONE`;
+- [ ] AuthID observation is logged with `mutation=NONE admission=LISTENER_CAPABILITY`, and DNS qualification depends on the real listener rather than AuthID equality;
 - [ ] shared SceNet init + pool startup succeeds;
 - [ ] Firewall selective packet-effect transition succeeds;
 - [ ] `no_internet` packet path or route-isolation fallback reports the expected assurance and DNS supervisor state;
