@@ -401,6 +401,7 @@ def patch_runtime_main(firewall: Path) -> None:
         "        int dns_stop=suite_dns_bridge_stop(&suite_dns);\n"
         "        if(dns_stop!=0){\n"
         "            nf_log_puts(\"[nanosuite] shutdown: DNS worker teardown COMPROMISED; firewall and shared SceNet intentionally retained\");\n"
+        "            if(g_suite_status_ready){suite_status_ps5_remove(&g_suite_status);g_suite_status_ready=0;}\n"
         "            nf_ps5_status_remove(&app->status);\n"
         "            nf_reject_log_close();\n"
         "            nf_log_close();\n"
@@ -418,7 +419,8 @@ def patch_runtime_main(firewall: Path) -> None:
         "            }\n"
         "            suite_dns_scenet_lease=0;\n"
         "        }\n"
-        "        nf_log_puts(\"[nanosuite] shutdown: DNS worker drained and SceNet lease released before firewall teardown\");\n"
+        "        if(g_suite_status_ready){suite_status_ps5_remove(&g_suite_status);g_suite_status_ready=0;}\n"
+        "        nf_log_puts(\"[nanosuite] shutdown: DNS worker drained, suite status removed and SceNet lease released before firewall teardown\");\n"
         "    }\n\n"
         + stop_marker
     )
