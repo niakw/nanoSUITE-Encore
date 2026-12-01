@@ -295,6 +295,7 @@ def audit_docs(repo_root: Path) -> None:
             "Firewall HTTPS updater stop/join",
             "legacy-resident guard",
             "read-only AuthID diagnostics",
+            "BearSSL TLS source",
         ),
         "docs/INSTALL.md": (
             "Do not run standalone nanoFIREWALL or standalone nanoDNS",
