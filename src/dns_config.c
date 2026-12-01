@@ -261,6 +261,12 @@ static int parse_buffer(suite_dns_config *cfg, char *buffer) {
         SECTION_EXCEPTIONS
     } section = SECTION_NONE;
     int replace_upstreams = 0;
+    int seen_debug = 0;
+    int seen_quiet = 0;
+    int seen_bind4 = 0;
+    int seen_bind6 = 0;
+    int seen_log = 0;
+    int seen_timeout = 0;
     char *save = NULL;
     char *line;
 
@@ -280,12 +286,15 @@ static int parse_buffer(suite_dns_config *cfg, char *buffer) {
 
         if (*s == '[') {
             char *end = strchr(s, ']');
-            if (!end) {
-                section = SECTION_NONE;
-                continue;
-            }
+            char *after;
+            if (!end) return -1;
+
+            after = trim(end + 1);
+            if (*after != '\0') return -1;
+
             *end = '\0';
             s = trim(s + 1);
+            if (!*s) return -1;
 
             if (!strcasecmp(s, "general") || !strcasecmp(s, "settings"))
                 section = SECTION_GENERAL;
@@ -296,7 +305,7 @@ static int parse_buffer(suite_dns_config *cfg, char *buffer) {
             else if (!strcasecmp(s, "exception") || !strcasecmp(s, "exceptions"))
                 section = SECTION_EXCEPTIONS;
             else
-                section = SECTION_NONE;
+                return -1;
             continue;
         }
 
@@ -304,37 +313,52 @@ static int parse_buffer(suite_dns_config *cfg, char *buffer) {
         if (*s == '\0') continue;
 
         if (section == SECTION_EXCEPTIONS) {
-            eq = strchr(s, '=');
-            if (eq) *eq = '\0';
+            if (strchr(s, '=') != NULL) return -1;
             key = trim(s);
-            if (*key && add_exception(cfg, key) != 0) return -1;
+            if (!*key || add_exception(cfg, key) != 0) return -1;
             continue;
         }
 
         eq = strchr(s, '=');
-        if (!eq) continue;
+        if (!eq) return -1;
         *eq = '\0';
         key = trim(s);
         value = trim(eq + 1);
-        if (!*key || !*value) continue;
+        if (!*key || !*value) return -1;
 
-        if (section == SECTION_GENERAL ||
-            (section == SECTION_NONE &&
-             (!strcasecmp(key, "debug") || !strcasecmp(key, "quiet") ||
-              !strcasecmp(key, "bind") || !strcasecmp(key, "bind6")))) {
-            if (!strcasecmp(key, "debug")) {
+        if (section == SECTION_GENERAL || section == SECTION_NONE) {
+            if (!strcasecmp(key, "log")) {
+                /*
+                 * The integrated runtime owns one central log. The key is
+                 * accepted as profile metadata for nanoDNS compatibility but
+                 * never opens a second file.
+                 */
+                if (seen_log) return -1;
+                seen_log = 1;
+            } else if (!strcasecmp(key, "debug")) {
                 int parsed;
-                if (parse_int_strict(value, &parsed) == 0)
-                    cfg->debug_enabled = parsed != 0;
+                if (seen_debug || parse_int_strict(value, &parsed) != 0 ||
+                    (parsed != 0 && parsed != 1))
+                    return -1;
+                seen_debug = 1;
+                cfg->debug_enabled = parsed;
             } else if (!strcasecmp(key, "quiet")) {
                 int parsed;
-                if (parse_int_strict(value, &parsed) == 0)
-                    cfg->quiet_enabled = parsed != 0;
+                if (seen_quiet || parse_int_strict(value, &parsed) != 0 ||
+                    (parsed != 0 && parsed != 1))
+                    return -1;
+                seen_quiet = 1;
+                cfg->quiet_enabled = parsed;
             } else if (!strcasecmp(key, "bind")) {
-                (void)set_bind4(cfg, value);
+                if (seen_bind4 || set_bind4(cfg, value) != 0) return -1;
+                seen_bind4 = 1;
             } else if (!strcasecmp(key, "bind6")) {
+                if (seen_bind6) return -1;
                 if (disabled_value(value)) disable_bind6(cfg);
-                else (void)set_bind6(cfg, value);
+                else if (set_bind6(cfg, value) != 0) return -1;
+                seen_bind6 = 1;
+            } else {
+                return -1;
             }
         } else if (section == SECTION_UPSTREAM) {
             if (!strcasecmp(key, "server") || !strcasecmp(key, "dns")) {
@@ -347,14 +371,20 @@ static int parse_buffer(suite_dns_config *cfg, char *buffer) {
                 if (add_upstream(cfg, value) != 0) return -1;
             } else if (!strcasecmp(key, "timeout_ms")) {
                 int parsed;
-                if (parse_int_strict(value, &parsed) != 0 ||
+                if (seen_timeout ||
+                    parse_int_strict(value, &parsed) != 0 ||
                     parsed < SUITE_DNS_MIN_TIMEOUT_MS ||
                     parsed > SUITE_DNS_MAX_TIMEOUT_MS)
                     return -1;
+                seen_timeout = 1;
                 cfg->timeout_ms = parsed;
+            } else {
+                return -1;
             }
         } else if (section == SECTION_OVERRIDES) {
             if (add_rule(cfg, key, value) != 0) return -1;
+        } else {
+            return -1;
         }
     }
 
@@ -369,7 +399,8 @@ int suite_dns_config_parse_text(
     char *buffer;
     int rc;
 
-    if (!cfg || !text || text_len > SUITE_DNS_MAX_CONFIG_BYTES)
+    if (!cfg || !text || text_len > SUITE_DNS_MAX_CONFIG_BYTES ||
+        memchr(text, '\0', text_len) != NULL)
         return -1;
 
     suite_dns_config_defaults(cfg);
