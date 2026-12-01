@@ -210,16 +210,7 @@ jobs:
           rm -f "$REPRO"
 
           unzip -t "$ZIP"
-          test "$(unzip -Z1 "$ZIP" | grep -Ec '/(nanofirewall|nanodns)\.elf
-      - name: Upload integrated candidate
-        uses: actions/upload-artifact@v7
-        with:
-          name: nanoSUITE-Encore
-          path: |
-            nanoSUITE-Encore-ci-*-PS5-13.60.zip
-            nanoSUITE-Encore-ci-*-PS5-13.60.zip.sha256
-          if-no-files-found: error
- || true)" = "0"
+          test "$(unzip -Z1 "$ZIP" | grep -Ec '/(nanofirewall|nanodns)\.elf$' || true)" = "0"
           test "$(unzip -Z1 "$ZIP" | grep -c 'data/pldmgr/payloads/local/nanosuite/nanosuite.elf')" = "1"
           sha256sum "$ZIP" | tee "$ZIP.sha256"
 
