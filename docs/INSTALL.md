@@ -68,7 +68,7 @@ Use a single candidate build for the sequence.
 8. Verify the Firewall target is blocked through the native selective packet-effect path.
 9. Keep the resident active long enough to observe reconciliation.
 10. Stop normally.
-11. Confirm DNS drains and its SceNet lease releases before Firewall restoration in the log.
+11. Confirm the Firewall update worker drains/releases its SceNet lease first, then DNS drains/releases its lease, all before Firewall restoration.
 12. Exercise `no_internet`; if the route-isolation fallback is selected, confirm the log reports the route-fallback DNS supervisor and that DNS drains before route restoration.
 13. Cold start and verify normal network state is restored before relaunch.
 14. Relaunch the same candidate and verify no stale ownership failure.
