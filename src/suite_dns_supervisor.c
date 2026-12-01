@@ -12,12 +12,20 @@ static suite_scenet_result default_release(suite_scenet_client client) {
 
 static int ensure_lease(suite_dns_supervisor *supervisor) {
     if (!supervisor) return -1;
+    if (supervisor->compromised) return -1;
     if (supervisor->lease_active) return 0;
 
     supervisor->last_lease_result =
         supervisor->lease_ops.acquire(SUITE_SCENET_CLIENT_DNS);
-    if (supervisor->last_lease_result != SUITE_SCENET_OK)
-        return 1;
+    if (supervisor->last_lease_result != SUITE_SCENET_OK) {
+        /*
+         * The integrated client-acquire contract only succeeds from a
+         * consistent base owner. A refusal therefore means ownership is
+         * ambiguous, not a transient DNS transport condition. Latch it.
+         */
+        supervisor->compromised = 1;
+        return -1;
+    }
 
     supervisor->lease_active = 1;
     return 0;
@@ -64,8 +72,8 @@ int suite_dns_supervisor_start(suite_dns_supervisor *supervisor) {
 
     lease_rc = ensure_lease(supervisor);
     if (lease_rc != 0) {
-        supervisor->last_result = lease_rc < 0 ? -1 : 1;
-        return supervisor->last_result;
+        supervisor->last_result = -1;
+        return -1;
     }
 
     rc = suite_dns_bridge_start(&supervisor->bridge);
@@ -89,8 +97,8 @@ int suite_dns_supervisor_tick(suite_dns_supervisor *supervisor) {
 
     lease_rc = ensure_lease(supervisor);
     if (lease_rc != 0) {
-        supervisor->last_result = lease_rc < 0 ? -1 : 1;
-        return supervisor->last_result;
+        supervisor->last_result = -1;
+        return -1;
     }
 
     rc = suite_dns_bridge_tick(&supervisor->bridge);
@@ -112,11 +120,18 @@ int suite_dns_supervisor_stop(suite_dns_supervisor *supervisor) {
         supervisor->last_lease_result =
             supervisor->lease_ops.release(SUITE_SCENET_CLIENT_DNS);
         if (supervisor->last_lease_result != SUITE_SCENET_OK) {
+            supervisor->compromised = 1;
             supervisor->stop_failure = SUITE_DNS_STOP_LEASE_FAILED;
             supervisor->last_result = -1;
             return -1;
         }
         supervisor->lease_active = 0;
+    }
+
+    if (supervisor->compromised) {
+        supervisor->stop_failure = SUITE_DNS_STOP_LEASE_FAILED;
+        supervisor->last_result = -1;
+        return -1;
     }
 
     supervisor->last_result = supervisor->enabled ? 1 : 0;
