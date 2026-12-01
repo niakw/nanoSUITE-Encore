@@ -44,6 +44,11 @@ jobs:
           grep -Fq 'SCE_NET_DUMP_PROBE shutdown-owner=COMPROMISED' .transform-firewall/src/runtime_main.c
           grep -Fq 'native-selective recovery shared-scenet release=FAILED' .transform-firewall/src/native_selective_route_ps5.c
           grep -Fq 'sony-adapter shared-scenet release=FAILED' .transform-firewall/src/sony_adapter.c
+          grep -Fq 'suite_legacy_residents_probe(&legacy_path)' .transform-firewall/src/runtime_main.c
+          grep -Fq '/data/nanofirewall/nanofirewall.lock' .transform-firewall/src/nanosuite/suite_legacy_guard.h
+          grep -Fq '/data/nanodns/resident.lock' .transform-firewall/src/nanosuite/suite_legacy_guard.h
+          grep -Fq 'fcntl(fd, F_GETLK, &probe)' .transform-firewall/src/nanosuite/suite_legacy_guard.c
+          ! grep -Eq 'O_CREAT|F_SETLK|unlink\(|remove\(' .transform-firewall/src/nanosuite/suite_legacy_guard.c
           grep -Fq 'reason=PROFILE_FALLBACK' .transform-firewall/src/runtime_main.c
           grep -Fq 'int suite_dns_last = suite_dns.last_result;' .transform-firewall/src/runtime_main.c
           ! grep -Fq 'int suite_dns_last = -99;' .transform-firewall/src/runtime_main.c
@@ -70,6 +75,19 @@ jobs:
           )
           if compromise_gate not in global_status:
               raise SystemExit("component compromise does not dominate global status")
+
+          main = runtime.split("int main(void) {", 1)[1]
+          suite_lock = main.index("nf_ps5_lock_acquire(NF_PS5_LOCK_PATH")
+          legacy_guard = main.index("suite_legacy_residents_probe(&legacy_path)")
+          log_open = main.index("nf_log_open(")
+          privilege = main.index("suite_ps5_prepare_network_privileges()")
+          scenet_open = main.index("suite_scenet_ps5_open()")
+          if not (
+              suite_lock < legacy_guard < log_open < privilege < scenet_open
+          ):
+              raise SystemExit(
+                  "legacy resident guard does not precede suite side effects"
+              )
 
           packet = runtime.split("static int run_packet_runtime(", 1)[1].split(
               "static int run_observe_runtime", 1
