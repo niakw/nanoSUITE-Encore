@@ -73,16 +73,21 @@ class InstallTreeAuditTests(unittest.TestCase):
 
         return tree
 
-    def run_audit(self, tree: Path) -> subprocess.CompletedProcess[str]:
+    def run_audit(
+        self, tree: Path, expected_suite_sha: str | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        command = [
+            sys.executable,
+            str(AUDIT),
+            "--tree",
+            str(tree),
+            "--repo-root",
+            str(ROOT),
+        ]
+        if expected_suite_sha is not None:
+            command.extend(["--expected-suite-sha", expected_suite_sha])
         return subprocess.run(
-            [
-                sys.executable,
-                str(AUDIT),
-                "--tree",
-                str(tree),
-                "--repo-root",
-                str(ROOT),
-            ],
+            command,
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -121,6 +126,16 @@ class InstallTreeAuditTests(unittest.TestCase):
             result = self.run_audit(tree)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("standalone component path leaked", result.stdout)
+
+    def test_manifest_must_match_expected_suite_commit(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tree = self.make_tree(Path(td))
+            result = self.run_audit(tree, "1" * 40)
+            self.assertEqual(result.returncode, 0, result.stdout)
+
+            result = self.run_audit(tree, "9" * 40)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("suite_source_sha does not match", result.stdout)
 
 
 if __name__ == "__main__":
