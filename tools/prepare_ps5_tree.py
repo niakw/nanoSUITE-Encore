@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import subprocess
@@ -1416,6 +1417,10 @@ def write_manifest(suite: Path, firewall: Path) -> None:
         fail("COMPONENTS.lock Firewall integration pin does not match transform")
     if dns_component["integration_source_sha"] != DNS_INTEGRATION_SHA:
         fail("COMPONENTS.lock DNS integration pin does not match extracted policy/runtime source")
+    lock_semantic = json.dumps(
+        lock, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    lock_sha256 = hashlib.sha256(lock_semantic).hexdigest()
     manifest = {
         "schema": 2,
         "suite_source_sha": git_head(suite),
@@ -1425,6 +1430,7 @@ def write_manifest(suite: Path, firewall: Path) -> None:
         "dns_integration_source_sha": dns_component["integration_source_sha"],
         "ps5_sdk_sha": PS5_SDK_SHA,
         "bearssl_sha": BEARSSL_SHA,
+        "components_lock_sha256": lock_sha256,
         "integration": "single-elf-shared-scenet-dns-worker-suite-status-v2",
         "runtime_root": "/data/nanosuite",
         "public_status": "/data/nanosuite/status.bin",
