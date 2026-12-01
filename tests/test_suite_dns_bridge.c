@@ -3,6 +3,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
 
 int main(void) {
@@ -70,6 +71,21 @@ int main(void) {
         "/tmp/nanosuite-bridge-never-created.ini",
         0);
     bridge.compromised = 1;
+    assert(suite_dns_bridge_stop(&bridge) == 0);
+
+    /*
+     * Engine construction failure (for example an invalid overlong profile
+     * path or allocation failure) is retryable, but must be rate-limited.
+     */
+    char overlong_profile[300];
+    memset(overlong_profile, 'x', sizeof(overlong_profile) - 1u);
+    overlong_profile[sizeof(overlong_profile) - 1u] = '\0';
+    suite_dns_bridge_init(&bridge, overlong_profile, 0);
+    assert(suite_dns_bridge_start(&bridge) == 1);
+    assert(bridge.engine == NULL);
+    assert(bridge.next_retry_ms != 0);
+    assert(suite_dns_bridge_tick(&bridge) == 1);
+    assert(bridge.engine == NULL);
     assert(suite_dns_bridge_stop(&bridge) == 0);
 
     puts("dns bridge tests: OK");
