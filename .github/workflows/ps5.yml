@@ -151,7 +151,7 @@ jobs:
           strings nanosuite.elf | grep -Fq '/data/nanofirewall/nanofirewall.lock'
           strings nanosuite.elf | grep -Fq '/data/nanodns/resident.lock'
           strings nanosuite.elf | grep -Fq 'mutation=NONE admission=LISTENER_CAPABILITY'
-          strings nanosuite.elf | grep -Fq 'dns-admission=LISTENER_CAPABILITY'
+          strings nanosuite.elf | grep -Fq 'dns-admission=%s'
           strings nanosuite.elf | grep -Fq 'runtime-conflict legacy-resident='
           strings nanosuite.elf | grep -Fq 'retaining route isolation and Sony SceNet lease'
           strings nanosuite.elf | grep -Fq 'global-status-preflight=CLEAR network-mutation=NONE'
