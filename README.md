@@ -35,6 +35,7 @@ The repository currently has:
 - one shared `sceNetInit` / `sceNetTerm` lifecycle;
 - one shared **64 KiB SceNet socket pool**, matching nanoDNS 13.60 requirements;
 - explicit SceNet client leases for Firewall backends, the startup update worker and the DNS supervisor;
+- the optional Firewall HTTPS updater is started only after an enabled integrated DNS layer has proven a live worker + IPv4 loopback listener; otherwise that update check is skipped while Firewall operation remains unchanged;
 - read-only AuthID diagnostics: nanoSUITE never rewrites the process AuthID, and DNS admission is proven by the real loopback listener rather than a loader-specific AuthID;
 - one DNS supervisor that owns bridge start/retry/stop plus the DNS SceNet lease;
 - the same DNS supervisor on the packet path and the `no_internet` route-isolation fallback;
