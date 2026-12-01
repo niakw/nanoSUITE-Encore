@@ -160,7 +160,7 @@ Normal order:
 11. final SceNet Term;
 12. log/lock cleanup.
 
-The updater is drained before DNS because its native resolver may depend on the console's loopback DNS configuration. If that worker does not finish within the bounded shutdown wait, nanoSUITE retains its SceNet lease and leaves DNS alive until terminal process exit instead of removing the resolver underneath live native code.
+The updater is admitted after DNS startup. When integrated DNS is enabled, nanoSUITE starts the updater only if engine status proves the DNS worker alive and the IPv4 loopback listener active; otherwise the optional GitHub update check is skipped without changing Firewall state. The updater is drained before DNS because its native resolver may depend on the console's loopback DNS configuration. If that worker does not finish within the bounded shutdown wait, nanoSUITE retains its SceNet lease and leaves DNS alive until terminal process exit instead of removing the resolver underneath live native code.
 
 A failed DNS worker join or DNS lease release takes a terminal fail-closed path. It does not continue into normal Firewall teardown. On the route-isolation fallback this means returning before `nf_runtime_restore()` and before releasing the qualified Sony-adapter SceNet lease.
 
