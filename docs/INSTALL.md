@@ -18,6 +18,8 @@ Expected files include:
 
 Do not run standalone nanoFIREWALL or standalone nanoDNS at the same time as nanoSUITE. The integrated payload is intended to own both functions.
 
+Supported strict-suite Firewall modes for this candidate are `allow_internet_except`, `block_internet_except`, `no_internet` and `rules`. Do not select `observe`: nanoSUITE rejects it until that diagnostic mode has the same integrated DNS/global-status lifecycle.
+
 ## Console DNS settings
 
 For DNS protection, configure the console DNS to loopback as required by nanoDNS Encore:
@@ -66,9 +68,10 @@ Use a single candidate build for the sequence.
 8. Verify the Firewall target is blocked through the native selective packet-effect path.
 9. Keep the resident active long enough to observe reconciliation.
 10. Stop normally.
-11. Confirm DNS drains before Firewall restoration in the log.
-12. Cold start and verify normal network state is restored before relaunch.
-13. Relaunch the same candidate and verify no stale ownership failure.
+11. Confirm DNS drains and its SceNet lease releases before Firewall restoration in the log.
+12. Exercise `no_internet`; if the route-isolation fallback is selected, confirm the log reports the route-fallback DNS supervisor and that DNS drains before route restoration.
+13. Cold start and verify normal network state is restored before relaunch.
+14. Relaunch the same candidate and verify no stale ownership failure.
 
 ## Shutdown warning
 
