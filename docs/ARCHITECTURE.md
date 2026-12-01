@@ -86,6 +86,8 @@ At startup it is strictly parsed and projected atomically to the pinned Firewall
 
 The large DNS policy stays in `nanodns4096.ini`. Its standard 1,719 mandatory entries are already compiled into the ELF, so exact duplicate 0.0.0.0 rules are not allocated again dynamically.
 
+The integrated DNS parser is deliberately stricter than a permissive standalone INI reader: listener addresses must remain loopback-only, known network settings are validated rather than silently replaced, embedded NUL/trailing malformed section data is rejected, and upstream attempts are bounded to 50–2000 ms. A rejected profile activates only the compiled mandatory fallback and therefore remains `DEGRADED`.
+
 ## Status
 
 The public global status is `/data/nanosuite/status.bin`.
