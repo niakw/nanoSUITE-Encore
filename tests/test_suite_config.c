@@ -32,8 +32,8 @@ static void test_parse_and_render(void){
     assert(cfg.reconcile_ms==250);
     assert(cfg.firewall_debug==0);
     assert(cfg.trusted_interface_count==2);
-    assert(!strcmp(cfg.trusted_interfaces[0],"wlan0"));
-    assert(!strcmp(cfg.trusted_interfaces[1],"eth0"));
+    assert(!strcmp(cfg.lan_interfaces[0],"wlan0"));
+    assert(!strcmp(cfg.lan_interfaces[1],"eth0"));
     assert(cfg.dns_enabled==1);
     assert(!strcmp(cfg.dns_profile,"/data/nanosuite/nanodns4096.ini"));
 

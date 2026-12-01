@@ -187,14 +187,14 @@ suite_config_result suite_config_parse(
                 const char *interface_name=canonical_interface(value);
                 if(!interface_name){free(buffer);return SUITE_CONFIG_BAD_INTERFACE;}
                 for(size_t i=0;i<candidate.trusted_interface_count;++i)
-                    if(!strcmp(candidate.trusted_interfaces[i],interface_name)){
+                    if(!strcmp(candidate.lan_interfaces[i],interface_name)){
                         free(buffer);return SUITE_CONFIG_DUPLICATE_INTERFACE;
                     }
                 if(candidate.trusted_interface_count>=SUITE_CONFIG_MAX_INTERFACES){
                     free(buffer);return SUITE_CONFIG_TOO_MANY_INTERFACES;
                 }
                 (void)snprintf(
-                    candidate.trusted_interfaces[candidate.trusted_interface_count++],
+                    candidate.lan_interfaces[candidate.trusted_interface_count++],
                     SUITE_CONFIG_INTERFACE_MAX+1u,"%s",interface_name);
             }else{
                 free(buffer);return SUITE_CONFIG_UNKNOWN_KEY;
@@ -304,7 +304,7 @@ suite_config_result suite_config_render_firewall(
     APPEND("reconcile_ms=%u\n",(unsigned)config->reconcile_ms);
     APPEND("debug=%u\n",(unsigned)config->firewall_debug);
     for(size_t i=0;i<config->trusted_interface_count;++i)
-        APPEND("trusted_interface=%s\n",config->trusted_interfaces[i]);
+        APPEND("trusted_interface=%s\n",config->lan_interfaces[i]);
 
 #undef APPEND
     if(out_length)*out_length=used;
