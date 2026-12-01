@@ -400,6 +400,54 @@ def patch_runtime_main(firewall: Path) -> None:
         "Firewall updater shared SceNet lease",
     )
 
+    update_done_old = (
+        "                pthread_join(update.thread,NULL);update.running=0;\n"
+    )
+    update_done_new = (
+        "                pthread_join(update.thread,NULL);update.running=0;\n"
+        "                if(suite_update_scenet_lease){\n"
+        "                    suite_scenet_result update_release=suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_FIREWALL_UPDATE);\n"
+        "                    if(update_release==SUITE_SCENET_OK){\n"
+        "                        suite_update_scenet_lease=0;\n"
+        "                        nf_log_puts(\\\"[nanosuite] updater-scenet-lease=RELEASED phase=RUNTIME_DONE\\\");\n"
+        "                    }else{\n"
+        "                        nf_log_printf(\\\"[nanosuite] updater-scenet-lease=RELEASE_FAILED phase=RUNTIME_DONE result=%s\\\\n\\\",\n"
+        "                                      suite_scenet_result_name(update_release));\n"
+        "                        result=NF_PACKET_RUNTIME_COMPROMISED;\n"
+        "                    }\n"
+        "                }\n"
+    )
+    text = replace_once(
+        text, update_done_old, update_done_new,
+        "Firewall updater runtime-complete lease release",
+    )
+
+    update_shutdown_old = (
+        "    if(update.running)pthread_join(update.thread,NULL);\n"
+        "    free(update.bytes);\n"
+        "    puts(\\\"[nanofirewall] shutdown: update worker drained\\\");\n"
+    )
+    update_shutdown_new = (
+        "    if(update.running)pthread_join(update.thread,NULL);\n"
+        "    if(suite_update_scenet_lease){\n"
+        "        suite_scenet_result update_release=suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_FIREWALL_UPDATE);\n"
+        "        if(update_release==SUITE_SCENET_OK){\n"
+        "            suite_update_scenet_lease=0;\n"
+        "            nf_log_puts(\\\"[nanosuite] updater-scenet-lease=RELEASED phase=SHUTDOWN\\\");\n"
+        "        }else{\n"
+        "            nf_log_printf(\\\"[nanosuite] updater-scenet-lease=RELEASE_FAILED phase=SHUTDOWN result=%s; firewall retained\\\\n\\\",\n"
+        "                          suite_scenet_result_name(update_release));\n"
+        "            result=NF_PACKET_RUNTIME_COMPROMISED;\n"
+        "        }\n"
+        "    }\n"
+        "    free(update.bytes);\n"
+        "    puts(\\\"[nanofirewall] shutdown: update worker drained\\\");\n"
+    )
+    text = replace_once(
+        text, update_shutdown_old, update_shutdown_new,
+        "Firewall updater shutdown lease release",
+    )
+
     loop_marker = (
         "    while (g_running) {\n"
         "        sleep_ms(policy->runtime.reconcile_ms);\n"
