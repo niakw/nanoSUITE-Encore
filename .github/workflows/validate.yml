@@ -51,6 +51,47 @@ jobs:
               raise SystemExit(
                   f"unsafe integrated shutdown order: {list(zip(expected, positions))}"
               )
+
+          updater_client = "SUITE_SCENET_CLIENT_FIREWALL_UPDATE"
+          updater_acquire = packet.index(
+              f"suite_scenet_ps5_client_acquire({updater_client})"
+          )
+          updater_create = packet.index(
+              "pthread_create(&update.thread,NULL,update_worker,&update)",
+              updater_acquire,
+          )
+          if updater_acquire >= updater_create:
+              raise SystemExit("Firewall updater starts before owning shared SceNet")
+
+          runtime_done = packet.index(
+              "pthread_join(update.thread,NULL);update.running=0;"
+          )
+          runtime_release = packet.index(
+              f"suite_scenet_ps5_client_release({updater_client})",
+              runtime_done,
+          )
+          if runtime_done >= runtime_release:
+              raise SystemExit("Firewall updater releases SceNet before join")
+
+          stall_start = packet.index(
+              "if(update.running&&!wait_worker_done(&update.done))"
+          )
+          stall_exit = packet.index("_exit(NF_EXIT_WORKER_STALLED)", stall_start)
+          stall_block = packet[stall_start:stall_exit]
+          if f"suite_scenet_ps5_client_release({updater_client})" in stall_block:
+              raise SystemExit("stalled Firewall updater lease must be retained")
+          if 'suite_scenet_finalize("WORKER_STALLED_EXIT")' not in stall_block:
+              raise SystemExit("stalled updater path must attempt deferred suite finalization")
+
+          shutdown_join = packet.index(
+              "if(update.running)pthread_join(update.thread,NULL)", stall_exit
+          )
+          shutdown_release = packet.index(
+              f"suite_scenet_ps5_client_release({updater_client})",
+              shutdown_join,
+          )
+          if shutdown_join >= shutdown_release:
+              raise SystemExit("shutdown releases updater SceNet before join")
           PY
 
       - name: Adapt only standalone SceNet lifecycle assertions
