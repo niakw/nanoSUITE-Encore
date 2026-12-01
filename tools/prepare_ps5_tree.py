@@ -289,6 +289,14 @@ def patch_runtime_main(firewall: Path) -> None:
         "                  (unsigned)suite_dns_enabled,\n"
         "                  !suite_dns_enabled?\"NOT_REQUIRED\":"
         "suite_dns_privileged?\"READY\":\"FAILED\");\n"
+        "    g_suite_status_sequence=1;\n"
+        "    g_suite_status_ready=suite_status_ps5_init(\n"
+        "        &g_suite_status,\"/data/nanosuite\",\"status.bin\",\n"
+        "        app->status.boot_sec,app->status.boot_usec,app->status.heartbeat_ms)==0;\n"
+        "    if(g_suite_status_ready){\n"
+        "        suite_status_ps5_remove(&g_suite_status);\n"
+        "        nf_log_puts(\"[nanosuite] global-status=READY path=/data/nanosuite/status.bin\");\n"
+        "    }else nf_log_puts(\"[nanosuite] global-status=UNAVAILABLE\");\n"
     )
     text = replace_once(text, vars_marker, vars_insert, "suite runtime variables")
 
