@@ -77,7 +77,7 @@ Use a single candidate build for the sequence.
 15. Exercise `no_internet`; if the route-isolation fallback is selected, confirm the log reports the route-fallback DNS supervisor and that DNS drains before route restoration.
 16. Cold start and verify normal network state is restored before relaunch.
 17. Relaunch the same candidate and verify no stale ownership failure.
-18. While nanoSUITE is resident, deliberately start a standalone parent and confirm nanoSUITE reports a runtime legacy conflict / compromised state and retains protection instead of performing a normal Firewall/route restore; reboot/network-reset afterwards before further tests.
+18. While nanoSUITE is resident, deliberately start a standalone parent and confirm nanoSUITE reports a runtime legacy conflict / compromised state and retains protection instead of performing a normal Firewall/route restore. On the `no_internet` route fallback, confirm the log says the Sony SceNet lease is retained too; reboot/network-reset afterwards before further tests.
 
 ## Shutdown warning
 
