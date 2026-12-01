@@ -29,7 +29,6 @@ typedef struct {
     suite_scenet_result last_lease_result;
     suite_dns_stop_failure stop_failure;
     int enabled;
-    int privileged;
     int lease_active;
     int compromised;
     int last_result;
@@ -40,7 +39,6 @@ void suite_dns_supervisor_init(
     const char *profile_path,
     uint16_t port,
     int enabled,
-    int privileged,
     const suite_dns_lease_ops *lease_ops);
 
 /* 0 verified/disabled, 1 degraded-retryable, -1 compromised. */
