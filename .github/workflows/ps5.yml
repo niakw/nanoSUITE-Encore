@@ -24,6 +24,13 @@ jobs:
           path: firewall
           persist-credentials: false
 
+      - name: Gate candidate on nanoSUITE host contracts
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_*.py' -v
+          make clean test
+          python3 -m py_compile             tools/audit_install_tree.py             tools/prepare_ps5_tree.py             tools/check_components.py             tools/generate_dns_policy.py
+
       - name: Checkout pinned PS5 SDK
         uses: actions/checkout@v7
         with:
@@ -80,6 +87,13 @@ jobs:
           grep -Fq 'route-fallback legacy conflict: retaining route isolation and Sony SceNet lease' firewall/src/runtime_main.c
           grep -Fq 'AUTHID_NOT_PREPROVISIONED' firewall/src/runtime_main.c
           grep -Fq 'retry=RESTART_ONLY' firewall/src/runtime_main.c
+
+      - name: Gate candidate on transformed Firewall contracts
+        run: |
+          set -euo pipefail
+          python3 tools/adapt_firewall_contracts.py --firewall firewall
+          git -C firewall diff --check
+          python3 -m unittest discover -s firewall/tests -p 'test_*.py' -v
 
       - name: Build pinned TLS dependency
         working-directory: firewall
