@@ -68,6 +68,38 @@ static void test_semantic_guards(void) {
     r.dns_state=SUITE_STATUS_DNS_DISABLED;
     r.flags&=~SUITE_STATUS_FLAG_DNS_ENABLED;
     assert(suite_status_encode(&r,wire)==SUITE_STATUS_OK);
+
+    r=verified_record();
+    r.global_state=SUITE_STATUS_DEGRADED_FIREWALL;
+    assert(suite_status_encode(&r,wire)==SUITE_STATUS_BAD_COMBINATION);
+
+    r=verified_record();
+    r.global_state=SUITE_STATUS_DEGRADED_FIREWALL;
+    r.firewall_state=SUITE_STATUS_FIREWALL_STATE_DEGRADED;
+    r.firewall_assurance=SUITE_STATUS_FIREWALL_ASSURANCE_NONE;
+    assert(suite_status_encode(&r,wire)==SUITE_STATUS_OK);
+
+    r=verified_record();
+    r.global_state=SUITE_STATUS_DEGRADED_FIREWALL;
+    r.firewall_state=SUITE_STATUS_FIREWALL_STATE_DEGRADED;
+    r.firewall_assurance=SUITE_STATUS_FIREWALL_ASSURANCE_NONE;
+    r.dns_state=SUITE_STATUS_DNS_COMPROMISED;
+    assert(suite_status_encode(&r,wire)==SUITE_STATUS_BAD_COMBINATION);
+
+    r=verified_record();
+    r.global_state=SUITE_STATUS_COMPROMISED;
+    assert(suite_status_encode(&r,wire)==SUITE_STATUS_BAD_COMBINATION);
+
+    r=verified_record();
+    r.global_state=SUITE_STATUS_COMPROMISED;
+    r.dns_state=SUITE_STATUS_DNS_COMPROMISED;
+    assert(suite_status_encode(&r,wire)==SUITE_STATUS_OK);
+
+    r=verified_record();
+    r.global_state=SUITE_STATUS_COMPROMISED;
+    r.firewall_state=SUITE_STATUS_FIREWALL_STATE_DEGRADED;
+    r.firewall_assurance=SUITE_STATUS_FIREWALL_ASSURANCE_NONE;
+    assert(suite_status_encode(&r,wire)==SUITE_STATUS_OK);
 }
 
 static void test_atomic_file_publication(void) {
