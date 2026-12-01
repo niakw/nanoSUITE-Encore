@@ -1,0 +1,118 @@
+#include "../src/dns_config.h"
+#include "../src/dns_policy.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static void test_defaults(void) {
+    suite_dns_config cfg = {0};
+    suite_dns_config_defaults(&cfg);
+    assert(cfg.upstream_count == 4);
+    assert(strcmp(cfg.upstreams[0].text, "76.76.2.0") == 0);
+    assert(strcmp(cfg.bind_text, "127.0.0.1") == 0);
+    assert(cfg.bind6_enabled);
+    assert(strcmp(cfg.bind6_text, "::1") == 0);
+    assert(cfg.timeout_ms == 1500);
+    suite_dns_config_release(&cfg);
+}
+
+static void test_custom_profile(void) {
+    static const char text[] =
+        "[general]\n"
+        "debug=1\n"
+        "quiet=1\n"
+        "bind=127.0.0.2\n"
+        "bind6=off\n"
+        "[upstream]\n"
+        "server=1.1.1.1\n"
+        "server=8.8.8.8\n"
+        "timeout_ms=900\n"
+        "[overrides]\n"
+        "example.org=10.20.30.40\n"
+        "*.custom.test=0.0.0.0\n"
+        "*playstation*=0.0.0.0\n"
+        "[exceptions]\n"
+        "allowed.custom.test\n"
+        "*sony*\n";
+
+    suite_dns_config cfg = {0};
+    assert(suite_dns_config_parse_text(&cfg, text, sizeof(text) - 1) == 0);
+    assert(cfg.debug_enabled);
+    assert(cfg.quiet_enabled);
+    assert(strcmp(cfg.bind_text, "127.0.0.2") == 0);
+    assert(!cfg.bind6_enabled);
+    assert(cfg.upstream_count == 2);
+    assert(strcmp(cfg.upstreams[0].text, "1.1.1.1") == 0);
+    assert(cfg.timeout_ms == 900);
+
+    assert(cfg.mandatory_duplicates_skipped == 1);
+    assert(cfg.rule_count == 2);
+    assert(cfg.exception_count == 1);
+
+    const suite_dns_override *r =
+        suite_dns_config_find_override(&cfg, "example.org");
+    assert(r && strcmp(r->text, "10.20.30.40") == 0);
+
+    r = suite_dns_config_find_override(&cfg, "foo.custom.test");
+    assert(r && strcmp(r->text, "0.0.0.0") == 0);
+
+    assert(suite_dns_config_domain_is_excepted(&cfg, "allowed.custom.test"));
+    assert(!suite_dns_config_domain_is_excepted(&cfg, "sony.com"));
+    assert(suite_dns_mandatory_match("sony.com"));
+
+    suite_dns_config_release(&cfg);
+}
+
+static void test_standard_profile_deduplicates_all_mandatory_rules(void) {
+    FILE *fp = fopen("policy/nanodns4096.ini", "rb");
+    assert(fp);
+    assert(fseek(fp, 0, SEEK_END) == 0);
+    long size = ftell(fp);
+    assert(size > 0);
+    assert(fseek(fp, 0, SEEK_SET) == 0);
+
+    char *bytes = malloc((size_t)size + 1);
+    assert(bytes);
+    assert(fread(bytes, 1, (size_t)size, fp) == (size_t)size);
+    fclose(fp);
+    bytes[size] = '\0';
+
+    suite_dns_config cfg = {0};
+    assert(suite_dns_config_parse_text(&cfg, bytes, (size_t)size) == 0);
+    free(bytes);
+
+    assert(cfg.mandatory_duplicates_skipped == 1719u);
+    assert(cfg.rule_count == 0);
+    assert(cfg.exception_count == 0);
+    assert(cfg.upstream_count == 4);
+    assert(cfg.timeout_ms == 1500);
+
+    suite_dns_config_release(&cfg);
+}
+
+static void test_mandatory_cannot_be_excepted_or_remapped(void) {
+    static const char text[] =
+        "[overrides]\n"
+        "playstation.com=1.2.3.4\n"
+        "[exceptions]\n"
+        "playstation.com\n";
+
+    suite_dns_config cfg = {0};
+    assert(suite_dns_config_parse_text(&cfg, text, sizeof(text) - 1) == 0);
+
+    assert(!suite_dns_config_domain_is_excepted(&cfg, "playstation.com"));
+    assert(suite_dns_config_find_override(&cfg, "playstation.com") == NULL);
+    assert(suite_dns_mandatory_match("playstation.com"));
+
+    suite_dns_config_release(&cfg);
+}
+
+int main(void) {
+    test_defaults();
+    test_custom_profile();
+    test_standard_profile_deduplicates_all_mandatory_rules();
+    test_mandatory_cannot_be_excepted_or_remapped();
+    puts("dns config tests: OK");
+    return 0;
+}
