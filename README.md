@@ -31,6 +31,7 @@ The repository currently has:
 - one integrated PS5 ELF build;
 - one process label: `nanosuite`;
 - one singleton runtime;
+- a read-only legacy-resident guard that refuses active standalone nanoFIREWALL/nanoDNS locks before log/config/network side effects;
 - one shared `sceNetInit` / `sceNetTerm` lifecycle;
 - one shared **64 KiB SceNet socket pool**, matching nanoDNS 13.60 requirements;
 - explicit SceNet client leases for Firewall backends, the startup update worker and the DNS supervisor;
@@ -91,16 +92,20 @@ The transformed Firewall source is also run through the parent nanoFIREWALL Pyth
 
 1. install signal handling;
 2. acquire the nanoSUITE singleton;
-3. open the main log;
-4. load and validate `nanosuite.ini`;
-5. atomically project the Firewall configuration;
-6. prepare required privilege context;
-7. initialize the single shared SceNet owner and socket pool;
-8. admit and verify Firewall;
-9. start the DNS supervisor, which acquires the DNS SceNet lease;
-10. start and verify the DNS worker;
-11. publish the global suite status;
-12. enter Firewall reconciliation + DNS worker operation.
+3. probe the standalone nanoFIREWALL and nanoDNS kernel record locks without creating or changing them;
+4. refuse startup if a legacy resident is active or its lock state cannot be proven safe;
+5. open the main log;
+6. load and validate `nanosuite.ini`;
+7. atomically project the Firewall configuration;
+8. prepare required privilege context;
+9. initialize the single shared SceNet owner and socket pool;
+10. admit and verify Firewall;
+11. start the DNS supervisor, which acquires the DNS SceNet lease;
+12. start and verify the DNS worker;
+13. publish the global suite status;
+14. enter Firewall reconciliation + DNS worker operation.
+
+A stale **unlocked** legacy lock file is accepted; nanoSUITE checks the kernel record-lock state rather than treating file existence as a running process.
 
 DNS is never allowed to upgrade a failed Firewall to global `VERIFIED`.
 
