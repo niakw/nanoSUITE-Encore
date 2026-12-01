@@ -77,6 +77,10 @@ jobs:
           ! grep -Fq 'suite_scenet_finalize("NORMAL_RUNTIME_RETURN")!=0&&exit_code==0' .transform-firewall/src/runtime_main.c
           grep -Fq '_Static_assert(NF_STATE_VERIFIED == SUITE_STATUS_FIREWALL_STATE_VERIFIED' .transform-firewall/src/runtime_main.c
           grep -Fq '_Static_assert(NF_STATUS_POLICY_NATIVE_SELECTIVE_V1 == SUITE_STATUS_FIREWALL_ASSURANCE_NATIVE_SELECTIVE_V1' .transform-firewall/src/runtime_main.c
+          grep -Fq 'SUITE_STATUS_FLAG_DNS_CONFIG_FALLBACK' .transform-firewall/src/nanosuite/suite_status_wire.h
+          grep -Fq 'record.flags|=SUITE_STATUS_FLAG_DNS_CONFIG_FALLBACK' .transform-firewall/src/runtime_main.c
+          grep -Fq 'record.dns_queries=dns_status.queries' .transform-firewall/src/runtime_main.c
+          grep -Fq 'record.dns_local_responses=dns_status.local_responses' .transform-firewall/src/runtime_main.c
           python3 - <<'PY'
           from pathlib import Path
 
