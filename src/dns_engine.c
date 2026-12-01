@@ -651,7 +651,7 @@ suite_component_ops suite_dns_engine_component_ops(suite_dns_engine *engine) {
 }
 
 int suite_dns_engine_get_status(
-    const suite_dns_engine *e,
+    suite_dns_engine *e,
     suite_dns_status *out) {
     if (!e || !out) return -1;
 
@@ -663,12 +663,12 @@ int suite_dns_engine_get_status(
     out->mandatory_duplicates_skipped =
         e->config_ready ? e->config.mandatory_duplicates_skipped : 0;
 
-    pthread_mutex_lock((pthread_mutex_t *)&e->listener_lock);
+    pthread_mutex_lock(&e->listener_lock);
     out->bound_port4 = e->bound_port4;
     out->bound_port6 = e->bound_port6;
     out->ipv4_listener_active = e->listener4 >= 0;
     out->ipv6_listener_active = e->listener6 >= 0;
-    pthread_mutex_unlock((pthread_mutex_t *)&e->listener_lock);
+    pthread_mutex_unlock(&e->listener_lock);
     out->worker_alive = e->worker_created &&
         !atomic_load_explicit(&e->worker_done, memory_order_acquire);
     out->config_fallback = e->config_fallback;
