@@ -1050,13 +1050,17 @@ def main() -> None:
         firewall / "src" / "nanosuite" / "suite_dns_supervisor.c"
     ).read_text(encoding="utf-8")
     if supervisor.count(
-        "suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_DNS)"
+        "suite_scenet_ps5_client_acquire(client)"
+    ) != 1 or supervisor.count(
+        "supervisor->lease_ops.acquire(SUITE_SCENET_CLIENT_DNS)"
     ) != 1:
-        fail("DNS supervisor must own exactly one default SceNet acquire path")
+        fail("DNS supervisor acquire indirection contract mismatch")
     if supervisor.count(
-        "suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DNS)"
+        "suite_scenet_ps5_client_release(client)"
+    ) != 1 or supervisor.count(
+        "supervisor->lease_ops.release(SUITE_SCENET_CLIENT_DNS)"
     ) != 1:
-        fail("DNS supervisor must own exactly one default SceNet release path")
+        fail("DNS supervisor release indirection contract mismatch")
     stop_function = supervisor.split(
         "int suite_dns_supervisor_stop(", 1
     )[1].split(
