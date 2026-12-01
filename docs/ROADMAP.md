@@ -90,6 +90,7 @@ Required evidence:
 - [ ] global `status.bin` reports correct combined state;
 - [ ] IPv6 remains fail-closed when unqualified;
 - [ ] normal shutdown drains/releases the Firewall updater, then DNS, before Firewall restore;
+- [ ] failed `no_internet` route restoration retains the Sony SceNet lease/native recovery context and prevents final Term;
 - [ ] shared pool is destroyed before final SceNet Term;
 - [ ] cold restart after clean shutdown;
 - [ ] stale-route recovery after intentionally interrupted prior generation;
