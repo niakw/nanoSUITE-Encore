@@ -45,7 +45,7 @@ Schema 1 is exactly **80 bytes**, little-endian for integer fields.
 - `DEGRADED_FIREWALL`
 - `COMPROMISED`
 
-`VERIFIED` requires a verified Firewall state with a non-zero assurance and DNS either disabled by configuration or independently verified.
+`VERIFIED` requires a verified Firewall state with a non-zero assurance and DNS either disabled by configuration or independently verified. A Firewall or DNS compromise takes precedence over degraded states and forces global `COMPROMISED`.
 
 ## Firewall assurance
 
@@ -65,7 +65,7 @@ DNS health can never create or upgrade Firewall assurance.
 - 2 — degraded/retrying;
 - 3 — compromised.
 
-A verified DNS state requires the worker alive and the IPv4 listener active.
+A verified DNS state requires the requested profile to be loaded (not the compiled fallback), the worker alive and the IPv4 listener active. A missing/rejected profile remains `DEGRADED` while the mandatory compiled policy stays protective and the supervisor retries.
 
 ## Flags
 
@@ -80,7 +80,7 @@ The record is encoded with zeroed reserved bytes and CRC32, written to a unique 
 
 A publication error removes the potentially stale public status.
 
-The status is removed before normal native network teardown and on terminal abnormal paths controlled by nanoSUITE.
+The status is removed before normal native network teardown and on terminal abnormal paths controlled by nanoSUITE. The same combined status publisher is used by the packet runtime and the `no_internet` route-isolation fallback.
 
 ## Validation guidance
 
