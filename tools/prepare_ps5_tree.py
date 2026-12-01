@@ -515,6 +515,7 @@ def patch_runtime_main(firewall: Path) -> None:
         "            if(dns_release!=SUITE_SCENET_OK){\n"
         "                nf_log_printf(\"[nanosuite] shutdown: DNS shared-scenet lease release=%s; firewall retained\\n\",\n"
         "                              suite_scenet_result_name(dns_release));\n"
+        "                if(g_suite_status_ready){suite_status_ps5_remove(&g_suite_status);g_suite_status_ready=0;}\n"
         "                nf_ps5_status_remove(&app->status);\n"
         "                nf_reject_log_close();\n"
         "                nf_log_close();\n"
