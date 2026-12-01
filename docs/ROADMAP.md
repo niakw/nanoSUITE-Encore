@@ -39,7 +39,9 @@ Rather than rewriting the validated Firewall orchestration into a new implementa
 - [x] preserve carriers → deny routes → default route → IPFW restore order;
 - [x] replace backend-local SceNet Init/Term with shared leases;
 - [x] route route-guard/native-selective/dump/Sony-adapter through shared owner;
-- [x] give DNS worker its own shared SceNet lease;
+- [x] centralize DNS bridge + shared SceNet lease ownership in one supervisor;
+- [x] use the supervisor on the packet runtime and `no_internet` route fallback;
+- [x] reject incomplete `observe` integration instead of silently bypassing DNS/global status;
 - [x] run the complete parent Firewall Python contract suite on transformed sources;
 - [x] translate only the two standalone SceNet ownership assertions to shared-lease equivalents.
 
@@ -58,7 +60,7 @@ Rather than rewriting the validated Firewall orchestration into a new implementa
 - [x] exact component + SDK build manifest;
 - [x] pinned PS5 SDK build;
 - [x] one candidate ZIP artifact;
-- [ ] final offline audit of generated installation tree and documentation.
+- [x] final offline audit of generated installation tree and documentation.
 
 ## Phase 5 — console qualification
 
@@ -70,6 +72,7 @@ Required evidence:
 - [ ] single resident / no duplicate Firewall or nanoDNS payload;
 - [ ] shared SceNet init + pool startup succeeds;
 - [ ] Firewall selective packet-effect transition succeeds;
+- [ ] `no_internet` packet path or route-isolation fallback reports the expected assurance and DNS supervisor state;
 - [ ] 5,478-class native deny route path/readback remains correct for current database;
 - [ ] DNS listener starts on IPv4 loopback;
 - [ ] mandatory protected A query returns local 0.0.0.0;
