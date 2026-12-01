@@ -64,6 +64,7 @@ suite_net_result suite_net_release_recovery(suite_net_owner *owner) {
 suite_net_result suite_net_finalize(suite_net_owner *owner) {
     if (!owner || !owner->init || !owner->term) return SUITE_NET_BAD_STATE;
     if (!owner->initialized) return SUITE_NET_OK;
+    if (owner->term_failed) return SUITE_NET_TERM_FAILED;
     if (owner->leases != 0 || owner->recovery_obligations != 0)
         return SUITE_NET_DEFERRED;
 
