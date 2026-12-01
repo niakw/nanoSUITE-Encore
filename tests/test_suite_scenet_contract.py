@@ -69,7 +69,12 @@ class SharedSceNetContract(unittest.TestCase):
         block=close.split("if (g_net.pool_id >= 0)",1)[1].split(
             "rc = suite_net_release(&g_net.owner)",1
         )[0]
-        self.assertIn("return SUITE_SCENET_POOL_FAILED",block)
+        self.assertIn(
+            "g_net.close_failure = SUITE_SCENET_POOL_FAILED",
+            block,
+        )
+        self.assertIn("return g_net.close_failure",block)
+        self.assertNotIn("suite_net_release(&g_net.owner)",block)
 
     def test_pool_create_failure_balances_base_owner_only(self):
         opened=SOURCE.split("suite_scenet_result suite_scenet_ps5_open(",1)[1]
