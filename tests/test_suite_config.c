@@ -92,6 +92,19 @@ static void test_atomic_projection(void){
 
     assert(mkdtemp(dir)!=NULL);
     assert(suite_config_parse(good,sizeof(good)-1,&cfg)==SUITE_CONFIG_OK);
+
+    /*
+     * A stale temp from the old PID-only naming scheme must not block a new
+     * atomic projection after a crash/PID reuse.
+     */
+    char stale[512];
+    assert(snprintf(
+        stale,sizeof(stale),"%s/.nanosuite-firewall.%ld.tmp",
+        dir,(long)getpid())>0);
+    int stale_fd=open(stale,O_WRONLY|O_CREAT|O_EXCL,0600);
+    assert(stale_fd>=0);
+    assert(close(stale_fd)==0);
+
     assert(suite_config_write_firewall_projection(
         &cfg,dir,"nanofirewall.ini")==SUITE_CONFIG_OK);
 
@@ -105,6 +118,7 @@ static void test_atomic_projection(void){
     assert(!strstr(bytes,"[dns]"));
 
     assert(unlink(path)==0);
+    assert(unlink(stale)==0);
     assert(rmdir(dir)==0);
 }
 
