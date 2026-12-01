@@ -36,13 +36,11 @@ void suite_dns_supervisor_init(
     const char *profile_path,
     uint16_t port,
     int enabled,
-    int privileged,
     const suite_dns_lease_ops *lease_ops) {
     if (!supervisor) return;
 
     memset(supervisor, 0, sizeof(*supervisor));
     supervisor->enabled = enabled != 0;
-    supervisor->privileged = privileged != 0;
     supervisor->last_result = supervisor->enabled ? 1 : 0;
     supervisor->last_lease_result = SUITE_SCENET_OK;
 
@@ -65,11 +63,6 @@ int suite_dns_supervisor_start(suite_dns_supervisor *supervisor) {
         supervisor->last_result = 0;
         return 0;
     }
-    if (!supervisor->privileged) {
-        supervisor->last_result = 1;
-        return 1;
-    }
-
     lease_rc = ensure_lease(supervisor);
     if (lease_rc != 0) {
         supervisor->last_result = -1;
@@ -90,11 +83,6 @@ int suite_dns_supervisor_tick(suite_dns_supervisor *supervisor) {
         supervisor->last_result = 0;
         return 0;
     }
-    if (!supervisor->privileged) {
-        supervisor->last_result = 1;
-        return 1;
-    }
-
     lease_rc = ensure_lease(supervisor);
     if (lease_rc != 0) {
         supervisor->last_result = -1;
