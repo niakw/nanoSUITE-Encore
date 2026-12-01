@@ -79,5 +79,34 @@ class SharedSceNetContract(unittest.TestCase):
         self.assertIn("suite_net_release(&g_net.owner)",failed)
         self.assertNotIn("pool_destroy",failed)
 
+    def test_terminal_close_failures_are_latched_without_retry(self):
+        self.assertIn("suite_scenet_result close_failure;",SOURCE)
+        close=SOURCE.split("suite_scenet_result suite_scenet_ps5_close(",1)[1]
+        prior=close.index("if (g_net.close_failure != SUITE_SCENET_OK)")
+        destroy=close.index("g_net.pool_destroy(g_net.pool_id)")
+        release=close.index("suite_net_release(&g_net.owner)")
+        self.assertLess(prior,destroy)
+        self.assertLess(destroy,release)
+        self.assertIn(
+            "g_net.close_failure = SUITE_SCENET_POOL_FAILED",
+            close,
+        )
+        self.assertIn(
+            "g_net.close_failure = SUITE_SCENET_TERM_FAILED",
+            close,
+        )
+        self.assertIn(
+            "g_net.close_failure = SUITE_SCENET_BAD_STATE",
+            close,
+        )
+
+    def test_deferred_client_ownership_is_not_latched_as_terminal(self):
+        close=SOURCE.split("suite_scenet_result suite_scenet_ps5_close(",1)[1]
+        deferred=close.split("if (client_total() != 0)",1)[1].split(
+            "if (g_net.pool_id >= 0)",1
+        )[0]
+        self.assertIn("return SUITE_SCENET_DEFERRED",deferred)
+        self.assertNotIn("close_failure =",deferred)
+
 if __name__=="__main__":
     unittest.main()
