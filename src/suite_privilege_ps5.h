@@ -7,19 +7,24 @@
 extern "C" {
 #endif
 
-#define SUITE_PS5_PRIVILEGED_AUTHID UINT64_C(0x4801000000000013)
+#define SUITE_PS5_REFERENCE_AUTHID UINT64_C(0x4801000000000013)
+
+typedef enum {
+    SUITE_AUTHID_REFERENCE_MATCH = 0,
+    SUITE_AUTHID_DIFFERENT = 1,
+    SUITE_AUTHID_UNPROVEN = -1
+} suite_authid_observation;
 
 /*
- * Verify, but never mutate, the process AuthID.
+ * Read the process AuthID for diagnostics only. This function never mutates
+ * process credentials and its result is not DNS admission authority.
  *
- * Returns:
- *   0  current process already has the required jailbreak AuthID;
- *   1  a different non-zero AuthID is present;
- *  -1  the AuthID could not be read/proven.
- *
- * observed_authid may be NULL.
+ * DNS capability is proven by the actual listener/bind path.
  */
-int suite_ps5_verify_network_privileges(uint64_t *observed_authid);
+suite_authid_observation suite_ps5_inspect_authid(uint64_t *observed_authid);
+
+const char *suite_authid_observation_name(
+    suite_authid_observation observation);
 
 #ifdef __cplusplus
 }
