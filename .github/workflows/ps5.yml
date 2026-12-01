@@ -57,8 +57,14 @@ jobs:
           set -euo pipefail
           python3 tools/prepare_ps5_tree.py --suite . --firewall firewall
           grep -Fq 'NF_PS5_RUNTIME_DIR "/data/nanosuite/firewall"' firewall/src/ps5_runtime_io.h
-          grep -Fq 'suite_dns_bridge_start(&suite_dns)' firewall/src/runtime_main.c
-          grep -Fq 'suite_dns_bridge_stop(&suite_dns)' firewall/src/runtime_main.c
+          grep -Fq 'suite_dns_supervisor_start(&suite_dns)' firewall/src/runtime_main.c
+          grep -Fq 'suite_dns_supervisor_stop(&suite_dns)' firewall/src/runtime_main.c
+          grep -Fq 'suite_dns_supervisor_start(&route_dns)' firewall/src/runtime_main.c
+          grep -Fq 'suite_dns_supervisor_stop(&route_dns)' firewall/src/runtime_main.c
+          grep -Fq 'supervisor->lease_ops.acquire(SUITE_SCENET_CLIENT_DNS)' firewall/src/nanosuite/suite_dns_supervisor.c
+          grep -Fq 'supervisor->lease_ops.release(SUITE_SCENET_CLIENT_DNS)' firewall/src/nanosuite/suite_dns_supervisor.c
+          ! grep -Fq 'suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_DNS)' firewall/src/runtime_main.c
+          ! grep -Fq 'suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DNS)' firewall/src/runtime_main.c
           ! grep -Eq 'sceNetInit|sceNetTerm|resident\.lock|sigaction\(' firewall/src/nanosuite/dns_engine.c
           grep -Fq 'g_net.pool_create("nanosuite", SUITE_SCENET_POOL_BYTES, 0)' firewall/src/nanosuite/suite_scenet_ps5.c
           grep -Fq 'g_net.pool_destroy(g_net.pool_id)' firewall/src/nanosuite/suite_scenet_ps5.c
