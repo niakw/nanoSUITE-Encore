@@ -48,6 +48,12 @@ Before opening the suite log or touching configuration/network state, nanoSUITE 
 
 The guard opens an existing lock file with `O_NOFOLLOW` and uses `F_GETLK` to query whether a conflicting write lock is held. It never uses `O_CREAT`, `F_SETLK`, unlink or forced process replacement. A missing file or an unlocked stale single-link regular file is clear. A live conflicting lock is `ACTIVE`; unsafe metadata, symlinks, hard links or an unreadable/unqueryable lock are `UNPROVEN`. Both non-clear states refuse startup before AuthID, shared SceNet, DNS, routes or IPFW.
 
+## Process credential boundary
+
+The standalone nanoDNS code can rewrite its process AuthID to `0x4801000000000013`. nanoSUITE does not inherit that behavior because the integrated process also owns the Firewall runtime. The suite reads the current AuthID from the pinned SDK and only admits DNS as privileged when the loader already supplied the required value. It never calls `kernel_set_ucred_authid`.
+
+A different or unreadable AuthID leaves DNS in the supervisor's degraded path while the Firewall keeps the exact process identity under which nanoSUITE was launched. This avoids silently changing the credential context of native Firewall APIs after their parent qualification.
+
 ## SceNet ownership
 
 The standalone parents both interact with networking lifecycle. In nanoSUITE, only `suite_scenet_ps5` owns process-level Init/Term.
