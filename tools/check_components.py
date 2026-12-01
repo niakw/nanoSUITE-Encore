@@ -8,9 +8,30 @@ from pathlib import Path
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 REQUIRED = {"firewall", "dns"}
-EXPECTED_INTEGRATION = {
-    "firewall": "f46893df0efabc1d93ce98b373a76e7d85f320cd",
-    "dns": "697e8f7c362954353ea2275dd1bde907c54d19c7",
+EXPECTED_TOP_LEVEL = {
+    "suite_project": "niakw/nanoSUITE-Encore",
+    "target": "PS5",
+    "initial_firmware_evidence": "13.60",
+}
+EXPECTED_COMPONENTS = {
+    "firewall": {
+        "repository": "niakw/nanoFIREWALL-Encore",
+        "release_tag": "v0.1.1",
+        "validated_release_sha": "f46893df0efabc1d93ce98b373a76e7d85f320cd",
+        "integration_source_sha": "f46893df0efabc1d93ce98b373a76e7d85f320cd",
+        "artifact": "nanoFirewall-Encore-v0.1.1-PS5-13.60.zip",
+        "artifact_sha256": "ffd10be91bcdedba409611be05556f38ca119761252c73012114155108aa604c",
+        "license": "GPL-3.0",
+    },
+    "dns": {
+        "repository": "niakw/nanoDNS-Encore",
+        "release_tag": "v0.4-13.60.4",
+        "validated_release_sha": "41e0867ff935b9effff071a86b98d5708850db29",
+        "integration_source_sha": "697e8f7c362954353ea2275dd1bde907c54d19c7",
+        "artifact": "nanodns-13.60-v0.4-13.60.4-install.zip",
+        "artifact_sha256": "a4d4fb2bf52b3fd91dc71ddff973f59d1edd4af420bee9bbfb9bc9a7ac0b7155",
+        "license": "GPL-3.0",
+    },
 }
 
 def fail(msg):
@@ -21,6 +42,9 @@ def main():
     data = json.loads(path.read_text(encoding="utf-8"))
     if data.get("schema") != 1:
         fail("unsupported schema")
+    for key, expected in EXPECTED_TOP_LEVEL.items():
+        if data.get(key) != expected:
+            fail(f"{key} must remain {expected!r}")
     components = data.get("components")
     if set(components or {}) != REQUIRED:
         fail("must pin exactly firewall and dns")
@@ -37,13 +61,13 @@ def main():
             fail(f"{name}.integration_source_sha invalid")
         if not DIGEST_RE.fullmatch(c["artifact_sha256"]):
             fail(f"{name}.artifact_sha256 invalid")
-        if c["integration_source_sha"] != EXPECTED_INTEGRATION[name]:
-            fail(
-                f"{name}.integration_source_sha does not match the "
-                "integration source compiled by this repository"
-            )
-        if c["license"] != "GPL-3.0":
-            fail(f"{name}.license must remain GPL-3.0")
+        expected = EXPECTED_COMPONENTS[name]
+        for key, expected_value in expected.items():
+            if c.get(key) != expected_value:
+                fail(
+                    f"{name}.{key} drifted from the canonical pinned "
+                    f"value {expected_value!r}"
+                )
     canonical = json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
     print("components lock: OK")
     print("lock semantic sha256:", hashlib.sha256(canonical).hexdigest())
