@@ -1390,15 +1390,18 @@ def main() -> None:
     suite_lock_at = main_function.index("nf_ps5_lock_acquire(NF_PS5_LOCK_PATH")
     legacy_guard_at = main_function.index("suite_legacy_residents_probe(&legacy_path)")
     log_open_at = main_function.index("nf_log_open(")
+    status_preflight_at = main_function.index(
+        "suite_global_status_preflight_clear("
+    )
     privilege_at = main_function.index("suite_ps5_inspect_authid(&suite_observed_authid)")
     scenet_open_at = main_function.index("suite_scenet_ps5_open()")
     if not (
         suite_lock_at < legacy_guard_at < log_open_at <
-        privilege_at < scenet_open_at
+        status_preflight_at < privilege_at < scenet_open_at
     ):
         fail(
-            "legacy resident guard must run after suite singleton but before "
-            "log/config/network side effects"
+            "startup ownership/status gates must precede shared SceNet "
+            "and all network mutation"
         )
     privilege_source = (
         firewall / "src" / "nanosuite" / "suite_privilege_ps5.c"
