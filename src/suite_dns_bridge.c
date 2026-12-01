@@ -39,7 +39,10 @@ static int prepare_if_needed(suite_dns_bridge *bridge) {
     suite_component_result rc;
 
     if (bridge->prepared) return 0;
-    if (ensure_engine(bridge) != 0) return 1;
+    if (ensure_engine(bridge) != 0) {
+        bridge->next_retry_ms = now_ms() + DNS_RETRY_MS;
+        return 1;
+    }
 
     rc = bridge->ops.prepare(bridge->ops.ctx);
     if (rc == SUITE_COMPONENT_COMPROMISED) {
