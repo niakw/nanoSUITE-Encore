@@ -1385,6 +1385,16 @@ def main() -> None:
     supervisor = (
         firewall / "src" / "nanosuite" / "suite_dns_supervisor.c"
     ).read_text(encoding="utf-8")
+    supervisor_header = (
+        firewall / "src" / "nanosuite" / "suite_dns_supervisor.h"
+    ).read_text(encoding="utf-8")
+    if "privileged" in supervisor or "privileged" in supervisor_header:
+        fail("DNS supervisor must not gate listener admission on AuthID")
+    if runtime.count("suite_dns_supervisor_init(&suite_dns") != 1 or        runtime.count("suite_dns_supervisor_init(&route_dns") != 1:
+        fail("DNS supervisor initialization count mismatch")
+    if "suite_dns_enabled,NULL" not in runtime or        "route_dns_enabled,NULL" not in runtime:
+        fail("integrated DNS supervisor is not capability-admitted")
+
     if supervisor.count(
         "suite_scenet_ps5_client_acquire(client)"
     ) != 1 or supervisor.count(
