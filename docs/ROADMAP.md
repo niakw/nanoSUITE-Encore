@@ -78,7 +78,8 @@ Required evidence:
 - [ ] late standalone parent launch is detected during residency and forces compromised/fail-closed retention, including the Sony lease on the route fallback;
 - [ ] single resident / no duplicate Firewall or nanoDNS payload;
 - [ ] AuthID observation is logged with `mutation=NONE admission=LISTENER_CAPABILITY`, and DNS qualification depends on the real listener rather than AuthID equality;
-- [ ] shared SceNet init + pool startup succeeds;
+- [ ] shared SceNet init + 64 KiB pool startup succeeds;
+- [ ] with the DNS worker + IPv4 listener active, the optional HTTPS updater can resolve/connect/fetch through the same shared SceNet lifecycle without pool/resource failure;
 - [ ] Firewall selective packet-effect transition succeeds;
 - [ ] `no_internet` packet path or route-isolation fallback reports the expected assurance and DNS supervisor state;
 - [ ] 5,478-class native deny route path/readback remains correct for current database;
