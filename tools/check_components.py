@@ -43,6 +43,12 @@ def main():
     data = json.loads(path.read_text(encoding="utf-8"))
     if data.get("schema") != 1:
         fail("unsupported schema")
+    expected_top_keys = {"schema", "components", *EXPECTED_TOP_LEVEL}
+    if set(data) != expected_top_keys:
+        fail(
+            "top-level keys drifted from canonical set: "
+            f"expected {sorted(expected_top_keys)}, got {sorted(data)}"
+        )
     for key, expected in EXPECTED_TOP_LEVEL.items():
         if data.get(key) != expected:
             fail(f"{key} must remain {expected!r}")
