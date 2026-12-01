@@ -46,6 +46,9 @@ jobs:
           set -euo pipefail
           python3 tools/check_components.py COMPONENTS.lock
           python3 tools/generate_dns_policy.py --check
+          grep -Fq '# Installed path: /data/nanosuite/nanodns4096.ini' policy/nanodns4096.ini
+          grep -Fq 'log=/data/nanosuite/nanosuite.log' policy/nanodns4096.ini
+          ! grep -Fq '/data/nanodns/' policy/nanodns4096.ini
           test "$(git -C firewall rev-parse HEAD)" = "f46893df0efabc1d93ce98b373a76e7d85f320cd"
           grep -Fq '.global sceNetInit' sdk/sce_stubs/libSceNet.c
           grep -Fq '.global sceNetTerm' sdk/sce_stubs/libSceNet.c
@@ -113,23 +116,6 @@ jobs:
              install-tree/data/nanosuite/firewall
 
           cp policy/nanodns4096.ini install-tree/data/nanosuite/nanodns4096.ini
-          python3 - <<'PY'
-          from pathlib import Path
-
-          path = Path("install-tree/data/nanosuite/nanodns4096.ini")
-          text = path.read_text(encoding="utf-8")
-          replacements = {
-              "# Installed path: /data/nanodns/nanodns4096.ini":
-                  "# Installed path: /data/nanosuite/nanodns4096.ini",
-              "log=/data/nanodns/nanodns.log":
-                  "log=/data/nanosuite/nanosuite.log",
-          }
-          for old, new in replacements.items():
-              if text.count(old) != 1:
-                  raise SystemExit(f"DNS profile integration rewrite mismatch: {old!r}")
-              text = text.replace(old, new)
-          path.write_text(text, encoding="utf-8")
-          PY
           cp nanosuite.ini.example install-tree/data/nanosuite/nanosuite.ini
           cp firewall/nanosuite-build-manifest.json install-tree/data/nanosuite/build-manifest.json
 
