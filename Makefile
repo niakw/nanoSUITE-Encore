@@ -8,6 +8,7 @@ DNS_WIRE_TEST := $(BUILD_DIR)/test_dns_wire
 DNS_UPSTREAM_TEST := $(BUILD_DIR)/test_dns_upstream
 NET_OWNER_TEST := $(BUILD_DIR)/test_suite_net_owner
 DNS_CONFIG_TEST := $(BUILD_DIR)/test_dns_config
+DNS_REQUEST_TEST := $(BUILD_DIR)/test_dns_request
 
 .PHONY: all test generate check-generated clean
 
@@ -34,19 +35,23 @@ $(NET_OWNER_TEST): src/suite_net_owner.c src/suite_net_owner.h tests/test_suite_
 $(DNS_CONFIG_TEST): src/dns_config.c src/dns_config.h src/dns_policy.c src/dns_policy.h src/dns_mask.h src/generated/dns_mandatory_masks.inc tests/test_dns_config.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -Isrc -o $@ src/dns_policy.c src/dns_config.c tests/test_dns_config.c
 
+$(DNS_REQUEST_TEST): src/dns_request.c src/dns_request.h src/dns_config.c src/dns_config.h src/dns_upstream.c src/dns_upstream.h src/dns_wire.c src/dns_wire.h src/dns_policy.c src/dns_policy.h src/dns_mask.h src/generated/dns_mandatory_masks.inc tests/test_dns_request.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -Isrc -o $@ src/dns_policy.c src/dns_config.c src/dns_wire.c src/dns_upstream.c src/dns_request.c tests/test_dns_request.c
+
 generate:
 	python3 tools/generate_dns_policy.py
 
 check-generated:
 	python3 tools/generate_dns_policy.py --check
 
-test: check-generated $(LIFECYCLE_TEST) $(DNS_POLICY_TEST) $(DNS_WIRE_TEST) $(DNS_UPSTREAM_TEST) $(NET_OWNER_TEST) $(DNS_CONFIG_TEST)
+test: check-generated $(LIFECYCLE_TEST) $(DNS_POLICY_TEST) $(DNS_WIRE_TEST) $(DNS_UPSTREAM_TEST) $(NET_OWNER_TEST) $(DNS_CONFIG_TEST) $(DNS_REQUEST_TEST)
 	./$(LIFECYCLE_TEST)
 	./$(DNS_POLICY_TEST)
 	./$(DNS_WIRE_TEST)
 	./$(DNS_UPSTREAM_TEST)
 	./$(NET_OWNER_TEST)
 	./$(DNS_CONFIG_TEST)
+	./$(DNS_REQUEST_TEST)
 	python3 tools/check_components.py COMPONENTS.lock
 
 clean:
