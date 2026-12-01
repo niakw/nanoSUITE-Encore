@@ -113,7 +113,7 @@ int main(void) {
     assert(!status.worker_alive);
 
     close(client);
-    suite_dns_engine_destroy(&engine);
+    assert(suite_dns_engine_destroy(&engine) == 0);
     assert(engine == NULL);
 
     puts("dns engine integration tests: OK");
