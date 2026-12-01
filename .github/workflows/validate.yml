@@ -48,6 +48,8 @@ jobs:
           grep -Fq 'runtime-conflict legacy-resident=' .transform-firewall/src/runtime_main.c
           grep -Fq 'route-firewall=RETAIN_FAIL_CLOSED' .transform-firewall/src/runtime_main.c
           grep -Fq 'route-fallback legacy conflict: retaining route isolation and Sony SceNet lease' .transform-firewall/src/runtime_main.c
+          grep -Fq 'route-restore=COMPLETE status-publication=FAILED; Sony close remains safe' .transform-firewall/src/runtime_main.c
+          grep -Fq 'runtime.session.state==NF_STATE_RESTORED' .transform-firewall/src/runtime_main.c
           grep -Fq 'route-restore=failed-or-compromised; retaining Sony SceNet lease and native recovery context' .transform-firewall/src/runtime_main.c
           grep -Fq 'suite_ps5_inspect_authid(&suite_observed_authid)' .transform-firewall/src/runtime_main.c
           grep -Fq 'mutation=NONE admission=LISTENER_CAPABILITY' .transform-firewall/src/runtime_main.c
