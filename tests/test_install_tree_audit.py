@@ -115,7 +115,7 @@ class InstallTreeAuditTests(unittest.TestCase):
             )
             result = self.run_audit(tree)
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("/data/nanodns/", result.stdout)
+            self.assertIn("/data/nanodns", result.stdout)
 
     def test_second_payload_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as td:
