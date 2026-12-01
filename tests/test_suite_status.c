@@ -175,8 +175,10 @@ static void test_atomic_file_publication(void) {
     assert(out.heartbeat_ms==1500);
     assert(out.sequence==77);
 
-    suite_status_ps5_remove(&ctx);
+    assert(suite_status_ps5_remove(&ctx)==0);
     assert(access(path,F_OK)!=0);
+    /* Removal is intentionally idempotent: ENOENT is already-clear proof. */
+    assert(suite_status_ps5_remove(&ctx)==0);
     assert(unlink(stale)==0);
     assert(rmdir(dir)==0);
 }
