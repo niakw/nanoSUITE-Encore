@@ -61,12 +61,10 @@ static int dns_valid(suite_status_dns_state state) {
     return state>=SUITE_STATUS_DNS_DISABLED&&state<=SUITE_STATUS_DNS_COMPROMISED;
 }
 static int firewall_state_valid(uint8_t state) {
-    /* nanoFIREWALL controller states OBSERVE..DEGRADED are 0..6. */
-    return state<=6u;
+    return state<=SUITE_STATUS_FIREWALL_STATE_DEGRADED;
 }
 static int assurance_valid(uint8_t assurance) {
-    /* NONE, ROUTE_ISOLATION_V1, PACKET_FILTER_V1, NATIVE_SELECTIVE_V1. */
-    return assurance<=3u;
+    return assurance<=SUITE_STATUS_FIREWALL_ASSURANCE_NATIVE_SELECTIVE_V1;
 }
 
 static suite_status_result semantic_validate(const suite_status_record *r) {
@@ -85,14 +83,16 @@ static suite_status_result semantic_validate(const suite_status_record *r) {
     if(r->sequence==0)return SUITE_STATUS_BAD_SEQUENCE;
 
     if(r->global_state==SUITE_STATUS_VERIFIED){
-        if(r->firewall_state!=3u||r->firewall_assurance==0u)
+        if(r->firewall_state!=SUITE_STATUS_FIREWALL_STATE_VERIFIED||
+           r->firewall_assurance==SUITE_STATUS_FIREWALL_ASSURANCE_NONE)
             return SUITE_STATUS_BAD_COMBINATION;
         if(r->dns_state!=SUITE_STATUS_DNS_DISABLED&&
            r->dns_state!=SUITE_STATUS_DNS_VERIFIED)
             return SUITE_STATUS_BAD_COMBINATION;
     }
     if(r->global_state==SUITE_STATUS_DEGRADED_DNS){
-        if(r->firewall_state!=3u||r->firewall_assurance==0u||
+        if(r->firewall_state!=SUITE_STATUS_FIREWALL_STATE_VERIFIED||
+           r->firewall_assurance==SUITE_STATUS_FIREWALL_ASSURANCE_NONE||
            r->dns_state!=SUITE_STATUS_DNS_DEGRADED)
             return SUITE_STATUS_BAD_COMBINATION;
     }
