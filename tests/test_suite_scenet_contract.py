@@ -7,8 +7,9 @@ SOURCE=(ROOT/"src"/"suite_scenet_ps5.c").read_text(encoding="utf-8")
 HEADER=(ROOT/"src"/"suite_scenet_ps5.h").read_text(encoding="utf-8")
 
 class SharedSceNetContract(unittest.TestCase):
-    def test_dns_has_explicit_client_lease(self):
+    def test_dns_and_firewall_updater_have_explicit_client_leases(self):
         self.assertIn("SUITE_SCENET_CLIENT_DNS",HEADER)
+        self.assertIn("SUITE_SCENET_CLIENT_FIREWALL_UPDATE",HEADER)
         self.assertIn("client_leases[SUITE_SCENET_CLIENT_COUNT]",SOURCE)
 
     def test_one_init_and_one_term_resolution(self):
