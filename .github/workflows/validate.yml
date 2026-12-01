@@ -44,7 +44,10 @@ jobs:
           grep -Fq 'SCE_NET_DUMP_PROBE shutdown-owner=COMPROMISED' .transform-firewall/src/runtime_main.c
           grep -Fq 'native-selective recovery shared-scenet release=FAILED' .transform-firewall/src/native_selective_route_ps5.c
           grep -Fq 'sony-adapter shared-scenet release=FAILED' .transform-firewall/src/sony_adapter.c
-          grep -Fq 'suite_legacy_residents_probe(&legacy_path)' .transform-firewall/src/runtime_main.c
+          test "$(grep -F -c 'suite_legacy_residents_probe(&legacy_path)' .transform-firewall/src/runtime_main.c)" -eq 3
+          grep -Fq 'runtime-conflict legacy-resident=' .transform-firewall/src/runtime_main.c
+          grep -Fq 'route-firewall=RETAIN_FAIL_CLOSED' .transform-firewall/src/runtime_main.c
+          grep -Fq '!route_legacy_conflict&&policy->runtime.mode == NF_MODE_NO_INTERNET' .transform-firewall/src/runtime_main.c
           grep -Fq 'suite_ps5_verify_network_privileges(&suite_observed_authid)' .transform-firewall/src/runtime_main.c
           grep -Fq 'mutation=NONE' .transform-firewall/src/runtime_main.c
           grep -Fq 'kernel_get_ucred_authid' .transform-firewall/src/nanosuite/suite_privilege_ps5.c
@@ -288,9 +291,26 @@ jobs:
           if status_remove not in stall_block:
               raise SystemExit("stalled Firewall updater can leave stale global suite status")
 
+          if packet.count("suite_legacy_residents_probe(&legacy_path)") != 1:
+              raise SystemExit("packet runtime legacy conflict monitor missing")
+          packet_conflict = packet.index("runtime-conflict legacy-resident=")
+          packet_compromise = packet.index(
+              "result=NF_PACKET_RUNTIME_COMPROMISED", packet_conflict
+          )
+          packet_break = packet.index("break;", packet_compromise)
+          if not (packet_conflict < packet_compromise < packet_break):
+              raise SystemExit("packet legacy conflict is not fail-closed")
+
           route = runtime.split("static int run_route_runtime(", 1)[1].split(
               "int main(void)", 1
           )[0]
+          if route.count("suite_legacy_residents_probe(&legacy_path)") != 1:
+              raise SystemExit("route runtime legacy conflict monitor missing")
+          if "route_legacy_conflict=1;" not in route or              "result=NF_RUNTIME_COMPROMISED;" not in route:
+              raise SystemExit("route legacy conflict does not become compromised")
+          if "!route_legacy_conflict&&policy->runtime.mode == NF_MODE_NO_INTERNET" not in route:
+              raise SystemExit("route legacy conflict can still restore routes")
+
           for required in (
               "suite_dns_supervisor_init(&route_dns",
               "suite_dns_supervisor_start(&route_dns)",
