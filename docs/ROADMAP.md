@@ -84,7 +84,7 @@ Required evidence:
 - [ ] `no_internet` packet path or route-isolation fallback reports the expected assurance and DNS supervisor state;
 - [ ] 5,478-class native deny route path/readback remains correct for current database;
 - [ ] DNS listener starts on IPv4 loopback;
-- [ ] mandatory protected A query returns local 0.0.0.0;
+- [ ] mandatory protected A query through the PS5/system resolver path (with console DNS set to 127.0.0.1) returns local 0.0.0.0;
 - [ ] protected AAAA/other query returns NODATA;
 - [ ] permitted upstream A query succeeds;
 - [ ] protected upstream alias cannot bypass DNS policy;
