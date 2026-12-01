@@ -315,8 +315,20 @@ jobs:
               or "result=NF_RUNTIME_COMPROMISED;" not in route
           ):
               raise SystemExit("route legacy conflict does not become compromised")
-          if "!route_legacy_conflict&&policy->runtime.mode == NF_MODE_NO_INTERNET" not in route:
-              raise SystemExit("route legacy conflict can still restore routes")
+          route_conflict = route.index(
+              "route-fallback legacy conflict: retaining route isolation and Sony SceNet lease"
+          )
+          route_conflict_return = route.index("return 16;", route_conflict)
+          route_restore_any = route.index("nf_runtime_restore(&runtime)")
+          sony_close_any = route.index("nf_sony_adapter_close(&sony)")
+          if not (
+              route_conflict < route_conflict_return
+              and route_conflict_return < route_restore_any
+              and route_conflict_return < sony_close_any
+          ):
+              raise SystemExit(
+                  "route legacy conflict can release retained route/Sony ownership"
+              )
 
           for required in (
               "suite_dns_supervisor_init(&route_dns",
