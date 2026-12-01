@@ -6,6 +6,11 @@
 #include <string.h>
 #include <unistd.h>
 
+static suite_component_result forced_compromised_verify(void *ctx) {
+    (void)ctx;
+    return SUITE_COMPONENT_COMPROMISED;
+}
+
 int main(void) {
     suite_dns_bridge bridge;
     suite_dns_status status;
@@ -36,6 +41,16 @@ int main(void) {
     assert(!status.config_fallback);
 
     assert(suite_dns_bridge_tick(&bridge) == 0);
+
+    /*
+     * Re-verifying an already started bridge must propagate a real component
+     * compromise instead of collapsing every non-OK result into RETRYABLE.
+     */
+    suite_component_result (*saved_verify)(void *) = bridge.ops.verify;
+    bridge.ops.verify = forced_compromised_verify;
+    assert(suite_dns_bridge_start(&bridge) == -1);
+    assert(bridge.compromised);
+    bridge.ops.verify = saved_verify;
 
     /*
      * Historical runtime compromise must not masquerade as teardown failure.
