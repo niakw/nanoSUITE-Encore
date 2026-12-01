@@ -22,7 +22,7 @@ class InstallTreeAuditTests(unittest.TestCase):
 
         payload.write_bytes(
             b"ELF\0"
-            b"[nanosuite] build-commit=%s firewall-base=%s startup-path=COMMON\0"
+            b"[nanosuite] build-commit=%s firewall-base=%s bearssl=%s startup-path=COMMON\0"
             + (b"1" * 40) + b"\0"
             + (b"3" * 40) + b"\0"
             + b"7bea48e5e850ab4cafbe68d3765cdaba13a86d6f\0"
