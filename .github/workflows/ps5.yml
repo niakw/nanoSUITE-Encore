@@ -96,6 +96,7 @@ jobs:
           grep -Fq 'route-restore=failed-or-compromised; retaining Sony SceNet lease and native recovery context' firewall/src/runtime_main.c
           grep -Fq 'mutation=NONE admission=LISTENER_CAPABILITY' firewall/src/runtime_main.c
           grep -Fq 'admission=LISTENER_CAPABILITY firewall=ROUTE_ISOLATION_V1' firewall/src/runtime_main.c
+          grep -Fq '[nanosuite] build-commit=%s firewall-base=%s startup-path=COMMON' firewall/src/runtime_main.c
           grep -Fq 'global-status-preflight=CLEAR network-mutation=NONE' firewall/src/runtime_main.c
           grep -Fq 'suite_global_status_remove_checked("PACKET_PRE_FIREWALL_RESTORE")' firewall/src/runtime_main.c
           grep -Fq 'suite_global_status_remove_checked("WORKER_STALLED_PRE_RESTORE")' firewall/src/runtime_main.c
