@@ -33,7 +33,7 @@ The repository currently has:
 - one singleton runtime;
 - a read-only legacy-resident guard that refuses active standalone nanoFIREWALL/nanoDNS locks before log/config/network side effects and keeps monitoring them while resident;
 - one shared `sceNetInit` / `sceNetTerm` lifecycle;
-- one shared **64 KiB SceNet socket pool**, matching nanoDNS 13.60 requirements;
+- one shared **64 KiB SceNet socket pool**, matching nanoDNS 13.60 requirements; nanoSUITE deliberately keeps the validated size and qualifies combined DNS + HTTPS use on-console instead of guessing a larger pool;
 - explicit SceNet client leases for Firewall backends, the startup update worker and the DNS supervisor;
 - the optional Firewall HTTPS updater is started only after an enabled integrated DNS layer has proven a live worker + IPv4 loopback listener; otherwise that update check is skipped while Firewall operation remains unchanged;
 - read-only AuthID diagnostics: nanoSUITE never rewrites the process AuthID, and DNS admission is proven by the real loopback listener rather than a loader-specific AuthID;
