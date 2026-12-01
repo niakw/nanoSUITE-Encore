@@ -22,7 +22,7 @@ The target is not a launcher containing two payloads. The current CI already pro
 
 The integration deliberately keeps the two security layers logically separate: DNS cannot claim that Firewall is healthy, and a DNS failure cannot tear down an already verified Firewall.
 
-If the configured DNS profile is missing or rejected, nanoSUITE keeps the compiled mandatory masks active as a protective fallback, but reports DNS as **DEGRADED** and retries the requested profile. A fallback configuration is never advertised as DNS `VERIFIED`.
+If the configured DNS profile is missing or rejected, nanoSUITE keeps the compiled mandatory masks active as a protective fallback, but reports DNS as **DEGRADED** and retries the requested profile. A fallback configuration is never advertised as DNS `VERIFIED`. The integrated resolver accepts loopback listeners only (`127/8`, `::1` or IPv6 disabled), validates known profile keys strictly and bounds each upstream attempt to 50–2000 ms.
 
 ## Current implementation state
 
