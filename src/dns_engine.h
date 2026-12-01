@@ -48,7 +48,7 @@ int suite_dns_engine_create(
     const char *profile_path,
     uint16_t listen_port);
 
-void suite_dns_engine_destroy(suite_dns_engine **engine);
+int suite_dns_engine_destroy(suite_dns_engine **engine);
 
 suite_component_ops suite_dns_engine_component_ops(suite_dns_engine *engine);
 
