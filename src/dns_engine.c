@@ -561,6 +561,16 @@ static suite_component_result dns_verify(void *ctx) {
         return SUITE_COMPONENT_RETRYABLE;
     }
 
+    /*
+     * The compiled mandatory policy is a safe protective fallback, but it is
+     * not proof that the configured profile was honored. Keep serving the
+     * mandatory masks, report DEGRADED, and let the bridge retry the profile.
+     */
+    if (e->config_fallback) {
+        e->state = SUITE_DNS_DEGRADED;
+        return SUITE_COMPONENT_RETRYABLE;
+    }
+
     e->state = SUITE_DNS_VERIFIED;
     return SUITE_COMPONENT_OK;
 }
