@@ -568,10 +568,26 @@ def patch_runtime_main(firewall: Path) -> None:
         "        if (result==NF_PACKET_RUNTIME_OK) {\n"
     )
     loop_block = (
+        "    uint64_t suite_next_legacy_probe=monotonic_ms()+1000u;\n"
         "    while (g_running) {\n"
         "        sleep_ms(policy->runtime.reconcile_ms);\n"
         "        if (!g_running)\n"
         "            break;\n\n"
+        "        if(monotonic_ms()>=suite_next_legacy_probe){\n"
+        "            const char *legacy_path=NULL;\n"
+        "            suite_legacy_guard_result legacy=suite_legacy_residents_probe(&legacy_path);\n"
+        "            suite_next_legacy_probe=monotonic_ms()+1000u;\n"
+        "            if(legacy!=SUITE_LEGACY_CLEAR){\n"
+        "                nf_log_printf(\"[nanosuite] runtime-conflict legacy-resident=%s state=%s firewall=RETAIN_FAIL_CLOSED\\n\",\n"
+        "                              legacy_path?legacy_path:\"?\",\n"
+        "                              suite_legacy_guard_result_name(legacy));\n"
+        "                result=NF_PACKET_RUNTIME_COMPROMISED;\n"
+        "                (void)publish_packet_status(app,result,&runtime,sequence++,status_assurance);\n"
+        "                (void)suite_publish_global_status(result,&runtime,status_assurance,\n"
+        "                                                 suite_dns_enabled,suite_dns_last,&suite_dns.bridge);\n"
+        "                break;\n"
+        "            }\n"
+        "        }\n\n"
         "        if(result==NF_PACKET_RUNTIME_OK&&suite_dns_enabled){\n"
         "            int dns_rc=suite_dns_supervisor_tick(&suite_dns);\n"
         "            if(dns_rc!=suite_dns_last){\n"
@@ -647,7 +663,9 @@ def patch_runtime_main(firewall: Path) -> None:
         "                  NF_STATUS_POLICY_ROUTE_ISOLATION_V1:NF_STATUS_POLICY_NONE),\n"
         "        result==NF_RUNTIME_COMPROMISED||runtime.session.recovery_compromised,\n"
         "        route_dns_enabled,route_dns_last,&route_dns.bridge);\n"
-        "    uint64_t route_next_suite_status=monotonic_ms()+app->status.heartbeat_ms;\n\n"
+        "    uint64_t route_next_suite_status=monotonic_ms()+app->status.heartbeat_ms;\n"
+        "    uint64_t route_next_legacy_probe=monotonic_ms()+1000u;\n"
+        "    int route_legacy_conflict=0;\n\n"
         "    while (g_running) {\n"
     )
     text = replace_once(
@@ -660,6 +678,24 @@ def patch_runtime_main(firewall: Path) -> None:
         "        if (policy->runtime.mode == NF_MODE_OBSERVE &&\n"
     )
     route_tick_block = (
+        "        if(monotonic_ms()>=route_next_legacy_probe){\n"
+        "            const char *legacy_path=NULL;\n"
+        "            suite_legacy_guard_result legacy=suite_legacy_residents_probe(&legacy_path);\n"
+        "            route_next_legacy_probe=monotonic_ms()+1000u;\n"
+        "            if(legacy!=SUITE_LEGACY_CLEAR){\n"
+        "                route_legacy_conflict=1;\n"
+        "                result=NF_RUNTIME_COMPROMISED;\n"
+        "                runtime.session.state=NF_STATE_DEGRADED;\n"
+        "                nf_log_printf(\"[nanosuite] route-fallback runtime-conflict legacy-resident=%s state=%s route-firewall=RETAIN_FAIL_CLOSED\\n\",\n"
+        "                              legacy_path?legacy_path:\"?\",\n"
+        "                              suite_legacy_guard_result_name(legacy));\n"
+        "                (void)suite_publish_global_status_values(\n"
+        "                    (uint8_t)runtime.session.state,\n"
+        "                    (uint8_t)NF_STATUS_POLICY_NONE,1,\n"
+        "                    route_dns_enabled,route_dns_last,&route_dns.bridge);\n"
+        "                break;\n"
+        "            }\n"
+        "        }\n"
         "        result = nf_runtime_tick(&runtime);\n"
         "        if(result==NF_RUNTIME_OK&&runtime.session.state==NF_STATE_VERIFIED&&\n"
         "           route_dns_enabled){\n"
@@ -688,8 +724,10 @@ def patch_runtime_main(firewall: Path) -> None:
     )
 
     route_stop_marker = (
-        "    int exit_code = 0;\n"
-        "    if (policy->runtime.mode == NF_MODE_NO_INTERNET &&\n"
+        "    int exit_code = route_legacy_conflict?16:0;\n"
+        "    if(route_legacy_conflict)\n"
+        "        nf_log_puts(\"[nanosuite] route-fallback legacy conflict: retaining route isolation; reboot/network reset may be required\");\n"
+        "    if (!route_legacy_conflict&&policy->runtime.mode == NF_MODE_NO_INTERNET &&\n"
     )
     route_stop_block = (
         "    {\n"
