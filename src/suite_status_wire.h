@@ -15,6 +15,7 @@ extern "C" {
 #define SUITE_STATUS_FLAG_DNS_WORKER  0x00000002u
 #define SUITE_STATUS_FLAG_DNS_IPV4    0x00000004u
 #define SUITE_STATUS_FLAG_DNS_IPV6    0x00000008u
+#define SUITE_STATUS_FLAG_DNS_CONFIG_FALLBACK 0x00000010u
 
 /*
  * Firewall state/policy values are part of the public nanoSUITE status wire.
