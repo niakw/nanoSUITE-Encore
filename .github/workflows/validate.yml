@@ -45,6 +45,10 @@ jobs:
           grep -Fq 'native-selective recovery shared-scenet release=FAILED' .transform-firewall/src/native_selective_route_ps5.c
           grep -Fq 'sony-adapter shared-scenet release=FAILED' .transform-firewall/src/sony_adapter.c
           grep -Fq 'suite_legacy_residents_probe(&legacy_path)' .transform-firewall/src/runtime_main.c
+          grep -Fq 'suite_ps5_verify_network_privileges(&suite_observed_authid)' .transform-firewall/src/runtime_main.c
+          grep -Fq 'mutation=NONE' .transform-firewall/src/runtime_main.c
+          grep -Fq 'kernel_get_ucred_authid' .transform-firewall/src/nanosuite/suite_privilege_ps5.c
+          ! grep -R -F 'kernel_set_ucred_authid' .transform-firewall/src/nanosuite
           grep -Fq '/data/nanofirewall/nanofirewall.lock' .transform-firewall/src/nanosuite/suite_legacy_guard.h
           grep -Fq '/data/nanodns/resident.lock' .transform-firewall/src/nanosuite/suite_legacy_guard.h
           grep -Fq 'fcntl(fd, F_GETLK, &probe)' .transform-firewall/src/nanosuite/suite_legacy_guard.c
@@ -80,7 +84,9 @@ jobs:
           suite_lock = main.index("nf_ps5_lock_acquire(NF_PS5_LOCK_PATH")
           legacy_guard = main.index("suite_legacy_residents_probe(&legacy_path)")
           log_open = main.index("nf_log_open(")
-          privilege = main.index("suite_ps5_prepare_network_privileges()")
+          privilege = main.index(
+              "suite_ps5_verify_network_privileges(&suite_observed_authid)"
+          )
           scenet_open = main.index("suite_scenet_ps5_open()")
           if not (
               suite_lock < legacy_guard < log_open < privilege < scenet_open
