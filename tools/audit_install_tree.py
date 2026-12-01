@@ -9,6 +9,7 @@ contracts that describe that tree.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -212,6 +213,7 @@ def audit_tree(
         "dns_integration_source_sha",
         "ps5_sdk_sha",
         "bearssl_sha",
+        "components_lock_sha256",
         "integration",
         "runtime_root",
         "public_status",
@@ -224,6 +226,11 @@ def audit_tree(
             f"expected {sorted(expected_keys)}, got {sorted(manifest)}"
         )
 
+    lock_semantic = json.dumps(
+        lock, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    lock_sha256 = hashlib.sha256(lock_semantic).hexdigest()
+
     expected_manifest = {
         "schema": 2,
         "integration": "single-elf-shared-scenet-dns-worker-suite-status-v2",
@@ -232,6 +239,7 @@ def audit_tree(
         "primary_log": "/data/nanosuite/nanosuite.log",
         "singleton_lock": "/data/nanosuite/nanosuite.lock",
         "bearssl_sha": "7bea48e5e850ab4cafbe68d3765cdaba13a86d6f",
+        "components_lock_sha256": lock_sha256,
         "ps5_sdk_sha": EXPECTED_PS5_SDK_SHA,
         "firewall_validated_release_sha":
             components["firewall"].get("validated_release_sha"),
