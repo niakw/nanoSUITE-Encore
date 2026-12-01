@@ -1,0 +1,123 @@
+name: PS5 integrated build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ps5:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout nanoSUITE
+        uses: actions/checkout@v7
+
+      - name: Checkout validated nanoFIREWALL base
+        uses: actions/checkout@v7
+        with:
+          repository: niakw/nanoFIREWALL-Encore
+          ref: f46893df0efabc1d93ce98b373a76e7d85f320cd
+          path: firewall
+          persist-credentials: false
+
+      - name: Checkout pinned PS5 SDK
+        uses: actions/checkout@v7
+        with:
+          repository: ps5-payload-dev/sdk
+          ref: 4122b714c7e7a9449d403812b9d640bf7a55af3f
+          path: sdk
+          persist-credentials: false
+
+      - name: Install pinned SDK
+        run: |
+          set -euo pipefail
+          grep -rl 'packages.microsoft.com' /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 zip
+          make -C sdk DESTDIR="$RUNNER_TEMP/ps5-sdk" clean install
+          echo "PS5_PAYLOAD_SDK=$RUNNER_TEMP/ps5-sdk" >> "$GITHUB_ENV"
+
+      - name: Verify component pins and generated DNS policy
+        run: |
+          set -euo pipefail
+          python3 tools/check_components.py COMPONENTS.lock
+          python3 tools/generate_dns_policy.py --check
+          test "$(git -C firewall rev-parse HEAD)" = "f46893df0efabc1d93ce98b373a76e7d85f320cd"
+
+      - name: Prepare single-ELF integration tree
+        run: |
+          set -euo pipefail
+          python3 tools/prepare_ps5_tree.py --suite . --firewall firewall
+          grep -Fq 'NF_PS5_RUNTIME_DIR "/data/nanosuite/firewall"' firewall/src/ps5_runtime_io.h
+          grep -Fq 'suite_dns_bridge_start(&suite_dns)' firewall/src/runtime_main.c
+          grep -Fq 'suite_dns_bridge_stop(&suite_dns)' firewall/src/runtime_main.c
+          ! grep -Eq 'sceNetInit|sceNetTerm|resident\.lock|sigaction\(' firewall/src/nanosuite/dns_engine.c
+
+      - name: Build pinned TLS dependency
+        working-directory: firewall
+        run: bash tools/build_bearssl.sh
+
+      - name: Build integrated PS5 payload
+        working-directory: firewall
+        run: |
+          set -euo pipefail
+          make clean all SUITE_BUILD_SHA="$GITHUB_SHA"
+          test -s nanofirewall-runtime-candidate.elf
+          cp nanofirewall-runtime-candidate.elf nanosuite.elf
+          strings nanosuite.elf | grep -Fq '[nanosuite] build-commit='
+          strings nanosuite.elf | grep -Fq '/data/nanosuite/nanodns4096.ini'
+          strings nanosuite.elf | grep -Fq '/data/nanosuite/firewall'
+          strings nanosuite.elf | grep -Fq 'process-label=nanosuite'
+
+      - name: Build integrated installation tree
+        run: |
+          set -euo pipefail
+          python3 firewall/tools/package_firewall.py \
+            --elf firewall/nanosuite.elf \
+            --ini firewall/nanofirewall.ini \
+            --allowlist firewall/profiles/block-internet-except-basic-web.ini \
+            --denylist firewall/profiles/allow-internet-except-nanodns4096-plus-weekly-preseed.ini \
+            --version "nanosuite-ci-$GITHUB_SHA" \
+            --output "$RUNNER_TEMP/firewall-component.zip" \
+            --stage-dir "$RUNNER_TEMP/firewall-tree"
+
+          mkdir -p install-tree/data/pldmgr/payloads/local/nanosuite
+          mkdir -p install-tree/data/nanosuite
+
+          cp "$RUNNER_TEMP/firewall-tree/data/pldmgr/payloads/local/nanofirewall/nanofirewall.elf" \
+             install-tree/data/pldmgr/payloads/local/nanosuite/nanosuite.elf
+          mv "$RUNNER_TEMP/firewall-tree/data/nanofirewall" \
+             install-tree/data/nanosuite/firewall
+
+          cp policy/nanodns4096.ini install-tree/data/nanosuite/nanodns4096.ini
+          cp nanosuite.ini.example install-tree/data/nanosuite/nanosuite.ini
+          cp firewall/nanosuite-build-manifest.json install-tree/data/nanosuite/build-manifest.json
+
+          test -s install-tree/data/pldmgr/payloads/local/nanosuite/nanosuite.elf
+          test -s install-tree/data/nanosuite/nanodns4096.ini
+          test -s install-tree/data/nanosuite/firewall/nanofirewall.ini
+          test ! -e install-tree/data/pldmgr/payloads/local/nanofirewall
+          test ! -e install-tree/data/pldmgr/payloads/local/nanodns
+
+      - name: Create one candidate ZIP
+        run: |
+          set -euo pipefail
+          ZIP="nanoSUITE-Encore-ci-${GITHUB_SHA}-PS5-13.60.zip"
+          (cd install-tree && zip -q -X -r "../$ZIP" data)
+          unzip -t "$ZIP"
+          test "$(unzip -Z1 "$ZIP" | grep -Ec '/(nanofirewall|nanodns)\.elf$' || true)" = "0"
+          test "$(unzip -Z1 "$ZIP" | grep -c 'data/pldmgr/payloads/local/nanosuite/nanosuite.elf')" = "1"
+          sha256sum "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Upload integrated candidate
+        uses: actions/upload-artifact@v7
+        with:
+          name: nanoSUITE-Encore
+          path: |
+            nanoSUITE-Encore-ci-*-PS5-13.60.zip
+            nanoSUITE-Encore-ci-*-PS5-13.60.zip.sha256
+          if-no-files-found: error
