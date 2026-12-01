@@ -923,7 +923,14 @@ def patch_shared_scenet_backends(firewall: Path) -> None:
     )
     text = replace_once(
         text,
-        "        (void)g_dump.net_term();dlclose(g_dump.module);reset_state();return -1;\n",
+        "    if(id<0) {\n"
+        "        nf_log_printf(\"[nanofirewall] SCE_NET_DUMP_PROBE status=UNAVAILABLE stage=sceNetDumpCreate raw=0x%08x direct-bpf=KNOWN_UNAVAILABLE\\n\",\n"
+        "                      (unsigned)id);\n"
+        "        (void)g_dump.net_term();dlclose(g_dump.module);reset_state();return -1;\n"
+        "    }\n",
+        "    if(id<0) {\n"
+        "        nf_log_printf(\"[nanofirewall] SCE_NET_DUMP_PROBE status=UNAVAILABLE stage=sceNetDumpCreate raw=0x%08x direct-bpf=KNOWN_UNAVAILABLE\\n\",\n"
+        "                      (unsigned)id);\n"
         "        suite_scenet_result shared=suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DUMP);\n"
         "        if(shared!=SUITE_SCENET_OK){\n"
         "            g_dump_shared_scenet_compromised=1;\n"
@@ -931,7 +938,8 @@ def patch_shared_scenet_backends(firewall: Path) -> None:
         "                          suite_scenet_result_name(shared));\n"
         "            return -2;\n"
         "        }\n"
-        "        g_dump.net_initialized=0;dlclose(g_dump.module);reset_state();return -1;\n",
+        "        g_dump.net_initialized=0;dlclose(g_dump.module);reset_state();return -1;\n"
+        "    }\n",
         "dump create failure shared cleanup",
     )
     text = replace_once(
