@@ -67,10 +67,9 @@ Use a single candidate build for the sequence.
 5. Confirm the log reports `mutation=NONE admission=LISTENER_CAPABILITY`; the AuthID observation may be `REFERENCE_MATCH`, `DIFFERENT` or `UNPROVEN` and is diagnostic only.
 6. Confirm log reports shared SceNet ready.
 7. Confirm DNS reports verified with the expected mandatory count and an active IPv4 loopback listener; this proves the integrated component is ready, not that the console is using it.
-8. With the console DNS still configured to `127.0.0.1`, perform the protected-domain check through the console/system resolver path (not only a direct UDP query to the listener) and confirm the protected A result is locally blocked as expected.
-8. Confirm the global status is present and combined state is correct.
-9. Verify a mandatory protected A name returns `0.0.0.0`.
-10. Verify a permitted name resolves through upstream DNS.
+8. With the console DNS still configured to `127.0.0.1`, perform one protected-domain check through the console/system resolver path (not only a direct UDP query to the listener) and confirm the protected A result is `0.0.0.0`.
+9. Confirm the global status is present and combined state is correct.
+10. Verify one permitted name resolves through upstream DNS.
 11. Verify the Firewall target is blocked through the native selective packet-effect path.
 12. Keep the resident active long enough to observe reconciliation.
 13. Stop normally.
