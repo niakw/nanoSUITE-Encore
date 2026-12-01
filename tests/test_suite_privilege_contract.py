@@ -13,26 +13,25 @@ class PrivilegeBoundaryContract(unittest.TestCase):
         self.assertNotIn("kernel_set_ucred_authid", SOURCE)
         self.assertNotIn("kernel_set_ucred_authid", HEADER)
 
+    def test_authid_is_explicitly_diagnostic_not_admission(self):
+        self.assertIn("result is not DNS admission authority", HEADER)
+        self.assertIn("DNS capability is proven by the actual listener/bind path", HEADER)
+        self.assertNotIn("prepare_network_privileges", SOURCE)
+        self.assertNotIn("verify_network_privileges", SOURCE)
+
     def test_zero_getter_result_is_unproven(self):
         self.assertIn("if (current == 0)", SOURCE)
-        zero = SOURCE.index("if (current == 0)")
-        unknown = SOURCE.index("return -1;", zero)
-        compare = SOURCE.index(
-            "current == SUITE_PS5_PRIVILEGED_AUTHID", unknown
-        )
-        self.assertLess(zero, unknown)
-        self.assertLess(unknown, compare)
+        self.assertIn("return SUITE_AUTHID_UNPROVEN;", SOURCE)
 
-    def test_only_exact_loader_authid_is_ready(self):
+    def test_reference_match_and_difference_are_observations(self):
         self.assertIn(
-            "#define SUITE_PS5_PRIVILEGED_AUTHID "
+            "#define SUITE_PS5_REFERENCE_AUTHID "
             "UINT64_C(0x4801000000000013)",
             HEADER,
         )
-        self.assertIn(
-            "return current == SUITE_PS5_PRIVILEGED_AUTHID ? 0 : 1;",
-            SOURCE,
-        )
+        self.assertIn("SUITE_AUTHID_REFERENCE_MATCH", SOURCE)
+        self.assertIn("SUITE_AUTHID_DIFFERENT", SOURCE)
+        self.assertIn("suite_authid_observation_name", SOURCE)
 
 
 if __name__ == "__main__":
