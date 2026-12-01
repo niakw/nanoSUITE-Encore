@@ -767,7 +767,13 @@ def patch_runtime_main(firewall: Path) -> None:
         "        }\n"
     )
     route_restore_failure_new = (
-        "        if (restored != NF_RUNTIME_STOPPED) {\n"
+        "        if(restored==NF_RUNTIME_STATUS_FAILED&&\n"
+        "           runtime.session.state==NF_STATE_RESTORED&&\n"
+        "           !runtime.session.has_ipv4_restore&&!runtime.session.has_ipv6_restore&&\n"
+        "           !runtime.session.recovery_compromised){\n"
+        "            nf_log_puts(\"[nanosuite] route-restore=COMPLETE status-publication=FAILED; Sony close remains safe\");\n"
+        "            exit_code=9;\n"
+        "        }else if (restored != NF_RUNTIME_STOPPED) {\n"
         "            nf_log_puts(\"[nanosuite] route-restore=failed-or-compromised; retaining Sony SceNet lease and native recovery context\");\n"
         "            return 9;\n"
         "        } else {\n"
