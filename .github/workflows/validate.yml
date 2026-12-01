@@ -122,7 +122,8 @@ jobs:
               "int dns_stop=suite_dns_supervisor_stop(&suite_dns);"
           )
           normal_status_remove = packet.index(
-              "suite_status_ps5_remove(&g_suite_status)", dns_stop_call
+              'suite_global_status_remove_checked("PACKET_PRE_FIREWALL_RESTORE")',
+              dns_stop_call,
           )
           native_restore = packet.index(
               "nf_native_selective_route_ps5_restore(&native_selective)",
@@ -293,18 +294,21 @@ jobs:
                   "clean shutdown must drain/release Firewall updater before DNS"
               )
 
-          status_remove = "suite_status_ps5_remove(&g_suite_status)"
           dns_stop_start = packet.index("if(dns_stop!=0)")
           dns_stop_exit = packet.index("_exit(NF_EXIT_SUITE_DNS_STALLED)", dns_stop_start)
-          if status_remove not in packet[dns_stop_start:dns_stop_exit]:
+          if 'suite_global_status_remove_checked("DNS_TEARDOWN_FAILED_EXIT")' not in packet[
+              dns_stop_start:dns_stop_exit
+          ]:
               raise SystemExit("DNS supervisor failure can leave stale global suite status")
           if "suite_dns_stop_failure_name(suite_dns.stop_failure)" not in packet[
               dns_stop_start:dns_stop_exit
           ]:
               raise SystemExit("DNS supervisor shutdown failure lacks typed diagnostic")
 
-          if status_remove not in stall_block:
-              raise SystemExit("stalled Firewall updater can leave stale global suite status")
+          if 'suite_global_status_remove_checked("WORKER_STALLED_PRE_RESTORE")' not in stall_block:
+              raise SystemExit(
+                  "stalled Firewall updater can restore network before public-status removal"
+              )
 
           if packet.count("suite_legacy_residents_probe(&legacy_path)") != 1:
               raise SystemExit("packet runtime legacy conflict monitor missing")
@@ -365,11 +369,15 @@ jobs:
           route_stop = route.index(
               "int route_dns_stop=suite_dns_supervisor_stop(&route_dns);"
           )
-          route_restore = route.index("nf_runtime_restore(&runtime)", route_stop)
-          sony_close = route.index("nf_sony_adapter_close(&sony)", route_stop)
-          if not (route_stop < route_restore < sony_close):
+          route_status_remove = route.index(
+              'suite_global_status_remove_checked("ROUTE_PRE_RESTORE")',
+              route_stop,
+          )
+          route_restore = route.index("nf_runtime_restore(&runtime)", route_status_remove)
+          sony_close = route.index("nf_sony_adapter_close(&sony)", route_restore)
+          if not (route_stop < route_status_remove < route_restore < sony_close):
               raise SystemExit(
-                  "route shutdown must drain DNS before route restore and Sony close"
+                  "route shutdown must drain DNS, remove public status, restore route, then close Sony"
               )
 
           route_fail = route.index("if(route_dns_stop!=0)", route_stop)
@@ -378,7 +386,9 @@ jobs:
           )
           if route_fail_return >= route_restore:
               raise SystemExit("route DNS teardown failure can reach route restore")
-          if status_remove not in route[route_fail:route_fail_return]:
+          if 'suite_global_status_remove_checked("ROUTE_DNS_TEARDOWN_FAILED_EXIT")' not in route[
+              route_fail:route_fail_return
+          ]:
               raise SystemExit("route DNS teardown failure can leave stale global status")
           if "route firewall retained" not in route[route_fail:route_fail_return]:
               raise SystemExit("route fail-closed teardown diagnostic missing")
