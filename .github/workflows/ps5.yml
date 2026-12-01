@@ -92,6 +92,7 @@ jobs:
           test "$(grep -F -c 'suite_legacy_residents_probe(&legacy_path)' firewall/src/runtime_main.c)" -eq 3
           grep -Fq 'runtime-conflict legacy-resident=' firewall/src/runtime_main.c
           grep -Fq 'route-fallback legacy conflict: retaining route isolation and Sony SceNet lease' firewall/src/runtime_main.c
+          grep -Fq 'route-restore=COMPLETE status-publication=FAILED; Sony close remains safe' firewall/src/runtime_main.c
           grep -Fq 'route-restore=failed-or-compromised; retaining Sony SceNet lease and native recovery context' firewall/src/runtime_main.c
           grep -Fq 'mutation=NONE admission=LISTENER_CAPABILITY' firewall/src/runtime_main.c
           grep -Fq 'admission=LISTENER_CAPABILITY firewall=ROUTE_ISOLATION_V1' firewall/src/runtime_main.c
