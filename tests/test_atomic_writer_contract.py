@@ -55,7 +55,7 @@ class AtomicWriterContract(unittest.TestCase):
             self.assertIn("st.st_nlink!=1", source)
         self.assertLess(
             config_writer.index("fstat(fd,&st)!=0"),
-            config_writer.index("write_all(fd,rendered"),
+            config_writer.index('stream=fdopen(fd,"wb")'),
         )
         self.assertLess(
             status_writer.index("fstat(fd,&st)!=0"),
