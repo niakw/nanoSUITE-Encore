@@ -10,6 +10,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifndef O_DIRECTORY
@@ -318,7 +319,8 @@ suite_config_result suite_config_write_firewall_projection(
     const char *filename) {
     char rendered[1024];
     size_t length=0;
-    char tmpname[96];
+    char tmpname[128];
+    struct timespec now;
     int dfd=-1,fd=-1;
     suite_config_result result=SUITE_CONFIG_PROJECTION_FAILED;
 
@@ -333,8 +335,14 @@ suite_config_result suite_config_write_firewall_projection(
     dfd=open(directory,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
     if(dfd<0)return SUITE_CONFIG_PROJECTION_FAILED;
 
-    (void)snprintf(tmpname,sizeof(tmpname),".nanosuite-firewall.%ld.tmp",
-                   (long)getpid());
+    if(clock_gettime(CLOCK_MONOTONIC,&now)!=0)goto done;
+    {
+        int n=snprintf(
+            tmpname,sizeof(tmpname),
+            ".nanosuite-firewall.%ld.%lld.%09ld.tmp",
+            (long)getpid(),(long long)now.tv_sec,now.tv_nsec);
+        if(n<0||(size_t)n>=sizeof(tmpname))goto done;
+    }
 
     fd=openat(dfd,tmpname,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
     if(fd<0)goto done;
