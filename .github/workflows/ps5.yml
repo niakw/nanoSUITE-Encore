@@ -71,7 +71,7 @@ jobs:
           grep -Fq 'suite_dns_supervisor_stop(&suite_dns)' firewall/src/runtime_main.c
           grep -Fq 'suite_dns_supervisor_start(&route_dns)' firewall/src/runtime_main.c
           grep -Fq 'suite_dns_supervisor_stop(&route_dns)' firewall/src/runtime_main.c
-          grep -Fq 'suite_dns_bridge_status(&suite_dns.bridge,&updater_dns_status)' firewall/src/runtime_main.c
+          grep -Fq 'suite_dns_supervisor_status(&suite_dns,&updater_dns_status)' firewall/src/runtime_main.c
           grep -Fq 'updater_dns_status.worker_alive&&updater_dns_status.ipv4_listener_active' firewall/src/runtime_main.c
           grep -Fq 'github-update=SKIPPED reason=INTEGRATED_DNS_LISTENER_UNAVAILABLE' firewall/src/runtime_main.c
           grep -Fq 'supervisor->lease_ops.acquire(SUITE_SCENET_CLIENT_DNS)' firewall/src/nanosuite/suite_dns_supervisor.c
