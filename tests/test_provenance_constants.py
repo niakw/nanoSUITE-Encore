@@ -58,19 +58,15 @@ class ProvenanceConstantTests(unittest.TestCase):
             EXPECTED_SDK_SHA,
         )
 
-    def test_bearssl_manifest_pin_matches_parent_build_script(self):
+    def test_bearssl_manifest_pin_is_explicitly_verified_by_transform(self):
+        prepare = ROOT / "tools/prepare_ps5_tree.py"
         self.assertEqual(
-            constant(ROOT / "tools/prepare_ps5_tree.py", "BEARSSL_SHA"),
+            constant(prepare, "BEARSSL_SHA"),
             EXPECTED_BEARSSL_SHA,
         )
-        parent_script = (
-            ROOT / "tests" / "fixtures" / "bearssl_ref.txt"
-        )
-        self.assertTrue(parent_script.is_file())
-        self.assertEqual(
-            parent_script.read_text(encoding="utf-8").strip(),
-            EXPECTED_BEARSSL_SHA,
-        )
+        source = prepare.read_text(encoding="utf-8")
+        self.assertIn('firewall / "tools" / "build_bearssl.sh"', source)
+        self.assertIn('if f"ref={BEARSSL_SHA}" not in bearssl_text:', source)
 
 
 if __name__ == "__main__":
