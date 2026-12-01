@@ -51,6 +51,7 @@ Rather than rewriting the validated Firewall orchestration into a new implementa
 - [x] process label `nanosuite`;
 - [x] one singleton lock;
 - [x] read-only admission guard against active/unprovable standalone nanoFIREWALL/nanoDNS residents;
+- [x] periodic runtime monitoring for standalone parent lock conflicts on packet and route paths;
 - [x] stale unlocked legacy lock files accepted without deletion;
 - [x] DNS AuthID admission is verification-only; integrated code never rewrites process AuthID;
 - [x] one shared SceNet Init/Term;
@@ -74,6 +75,7 @@ Required evidence:
 - [ ] exact candidate/build SHA confirmed in log and manifest;
 - [ ] standalone parent active-lock conflict refuses nanoSUITE with exit 22 before log/network side effects;
 - [ ] stale unlocked parent lock files do not block nanoSUITE startup;
+- [ ] late standalone parent launch is detected during residency and forces compromised/fail-closed retention;
 - [ ] single resident / no duplicate Firewall or nanoDNS payload;
 - [ ] loader-provided AuthID is logged as `READY_UNCHANGED` with `mutation=NONE`;
 - [ ] shared SceNet init + pool startup succeeds;
