@@ -758,6 +758,27 @@ def patch_runtime_main(firewall: Path) -> None:
         "route fallback DNS teardown",
     )
 
+    route_restore_failure_old = (
+        "        if (restored != NF_RUNTIME_STOPPED) {\n"
+        "            puts(\"[nanofirewall] route-restore=failed-or-compromised\");\n"
+        "            exit_code = 9;\n"
+        "        } else {\n"
+        "            puts(\"[nanofirewall] route-restore=complete\");\n"
+        "        }\n"
+    )
+    route_restore_failure_new = (
+        "        if (restored != NF_RUNTIME_STOPPED) {\n"
+        "            nf_log_puts(\"[nanosuite] route-restore=failed-or-compromised; retaining Sony SceNet lease and native recovery context\");\n"
+        "            return 9;\n"
+        "        } else {\n"
+        "            puts(\"[nanofirewall] route-restore=complete\");\n"
+        "        }\n"
+    )
+    text = replace_once(
+        text, route_restore_failure_old, route_restore_failure_new,
+        "route restore failure retains Sony ownership",
+    )
+
     text = replace_once(
         text,
         'syscall(SYS_thr_set_name,-1,"nanofirewall")',
