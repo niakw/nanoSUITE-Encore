@@ -67,12 +67,15 @@ DNS health can never create or upgrade Firewall assurance.
 
 A verified DNS state requires the requested profile to be loaded (not the compiled fallback), the worker alive and the IPv4 listener active. A missing/rejected profile remains `DEGRADED` while the mandatory compiled policy stays protective and the supervisor retries.
 
+Worker/listener flags and DNS counters are published whenever the engine status is readable, even while degraded. This lets a consumer distinguish a dead/unbound DNS component from an active compiled-policy fallback. `DNS_CONFIG_FALLBACK` is only valid with DNS state `DEGRADED`; it can never accompany DNS `VERIFIED`.
+
 ## Flags
 
 - bit 0 — DNS enabled;
 - bit 1 — DNS worker alive;
 - bit 2 — IPv4 listener active;
-- bit 3 — IPv6 listener active.
+- bit 3 — IPv6 listener active;
+- bit 4 — requested DNS config/profile is unavailable or rejected and the compiled mandatory fallback is the active policy.
 
 ## Publication
 
