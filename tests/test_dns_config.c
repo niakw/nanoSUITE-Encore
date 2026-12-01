@@ -136,6 +136,71 @@ static void test_network_profile_bounds(void) {
     suite_dns_config_release(&cfg);
 }
 
+static void test_strict_profile_rejection(void) {
+    suite_dns_config cfg = {0};
+
+    static const char unknown_section[] =
+        "[mystery]\n"
+        "server=1.1.1.1\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, unknown_section, sizeof(unknown_section) - 1) != 0);
+    suite_dns_config_release(&cfg);
+
+    static const char malformed_section[] =
+        "[upstream\n"
+        "server=1.1.1.1\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, malformed_section, sizeof(malformed_section) - 1) != 0);
+    suite_dns_config_release(&cfg);
+
+    static const char trailing_section_junk[] =
+        "[general]junk\n"
+        "debug=0\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, trailing_section_junk, sizeof(trailing_section_junk) - 1) != 0);
+    suite_dns_config_release(&cfg);
+
+    static const char unknown_key[] =
+        "[general]\n"
+        "surprise=1\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, unknown_key, sizeof(unknown_key) - 1) != 0);
+    suite_dns_config_release(&cfg);
+
+    static const char duplicate_bind[] =
+        "[general]\n"
+        "bind=127.0.0.1\n"
+        "bind=127.0.0.2\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, duplicate_bind, sizeof(duplicate_bind) - 1) != 0);
+    suite_dns_config_release(&cfg);
+
+    static const char invalid_debug[] =
+        "[general]\n"
+        "debug=2\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, invalid_debug, sizeof(invalid_debug) - 1) != 0);
+    suite_dns_config_release(&cfg);
+
+    static const char bad_exception[] =
+        "[exceptions]\n"
+        "allowed.example=1\n";
+    assert(suite_dns_config_parse_text(
+        &cfg, bad_exception, sizeof(bad_exception) - 1) != 0);
+    suite_dns_config_release(&cfg);
+
+    static const char embedded_nul[] = {
+        '[','g','e','n','e','r','a','l',']','\n',
+        'b','i','n','d','=','1','2','7','.','0','.','0','.','1','\n',
+        '\0',
+        '[','u','p','s','t','r','e','a','m',']','\n',
+        's','e','r','v','e','r','=','1','.','1','.','1','.','1','\n'
+    };
+    assert(suite_dns_config_parse_text(
+        &cfg, embedded_nul, sizeof(embedded_nul)) != 0);
+    suite_dns_config_release(&cfg);
+}
+
 static void test_standard_profile_deduplicates_all_mandatory_rules(void) {
     FILE *fp = fopen("policy/nanodns4096.ini", "rb");
     assert(fp);
@@ -223,6 +288,7 @@ int main(void) {
     test_defaults();
     test_custom_profile();
     test_network_profile_bounds();
+    test_strict_profile_rejection();
     test_standard_profile_deduplicates_all_mandatory_rules();
     test_mandatory_cannot_be_excepted_or_remapped();
     test_file_loader_rejects_aliasing();
