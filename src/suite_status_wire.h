@@ -1,0 +1,86 @@
+#ifndef NANOSUITE_STATUS_WIRE_H
+#define NANOSUITE_STATUS_WIRE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define SUITE_STATUS_WIRE_SIZE 80u
+#define SUITE_STATUS_SCHEMA_VERSION 1u
+
+#define SUITE_STATUS_FLAG_DNS_ENABLED 0x00000001u
+#define SUITE_STATUS_FLAG_DNS_WORKER  0x00000002u
+#define SUITE_STATUS_FLAG_DNS_IPV4    0x00000004u
+#define SUITE_STATUS_FLAG_DNS_IPV6    0x00000008u
+
+typedef enum {
+    SUITE_STATUS_STARTING = 0,
+    SUITE_STATUS_VERIFIED = 1,
+    SUITE_STATUS_DEGRADED_DNS = 2,
+    SUITE_STATUS_DEGRADED_FIREWALL = 3,
+    SUITE_STATUS_COMPROMISED = 4
+} suite_status_global_state;
+
+typedef enum {
+    SUITE_STATUS_DNS_DISABLED = 0,
+    SUITE_STATUS_DNS_VERIFIED = 1,
+    SUITE_STATUS_DNS_DEGRADED = 2,
+    SUITE_STATUS_DNS_COMPROMISED = 3
+} suite_status_dns_state;
+
+typedef struct {
+    uint64_t boot_sec;
+    uint64_t boot_usec;
+    uint32_t writer_pid;
+
+    suite_status_global_state global_state;
+    uint8_t firewall_state;
+    uint8_t firewall_assurance;
+    suite_status_dns_state dns_state;
+
+    uint64_t monotonic_ms;
+    uint64_t sequence;
+    uint32_t heartbeat_ms;
+    uint32_t flags;
+
+    uint64_t dns_queries;
+    uint64_t dns_local_responses;
+} suite_status_record;
+
+typedef enum {
+    SUITE_STATUS_OK = 0,
+    SUITE_STATUS_BAD_SIZE,
+    SUITE_STATUS_BAD_MAGIC,
+    SUITE_STATUS_BAD_VERSION,
+    SUITE_STATUS_BAD_CHECKSUM,
+    SUITE_STATUS_BAD_RESERVED,
+    SUITE_STATUS_BAD_BOOT_TIME,
+    SUITE_STATUS_BAD_PID,
+    SUITE_STATUS_BAD_GLOBAL_STATE,
+    SUITE_STATUS_BAD_FIREWALL_STATE,
+    SUITE_STATUS_BAD_FIREWALL_ASSURANCE,
+    SUITE_STATUS_BAD_DNS_STATE,
+    SUITE_STATUS_BAD_COMBINATION,
+    SUITE_STATUS_BAD_HEARTBEAT,
+    SUITE_STATUS_BAD_SEQUENCE
+} suite_status_result;
+
+suite_status_result suite_status_encode(
+    const suite_status_record *record,
+    uint8_t out[SUITE_STATUS_WIRE_SIZE]);
+
+suite_status_result suite_status_decode(
+    const uint8_t *wire,
+    size_t length,
+    suite_status_record *record);
+
+const char *suite_status_result_name(suite_status_result result);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
