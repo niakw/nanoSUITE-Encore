@@ -76,6 +76,7 @@ jobs:
           test -s nanofirewall-runtime-candidate.elf
           cp nanofirewall-runtime-candidate.elf nanosuite.elf
           strings nanosuite.elf | grep -Fq '[nanosuite] build-commit='
+          strings nanosuite.elf | grep -Fq "$GITHUB_SHA"
           strings nanosuite.elf | grep -Fq '/data/nanosuite/nanodns4096.ini'
           strings nanosuite.elf | grep -Fq '/data/nanosuite/firewall'
           strings nanosuite.elf | grep -Fq 'process-label=nanosuite'
@@ -127,6 +128,7 @@ jobs:
           cp firewall/nanosuite-build-manifest.json install-tree/data/nanosuite/build-manifest.json
 
           grep -Fq '"schema": 2' install-tree/data/nanosuite/build-manifest.json
+          grep -Fq "\"suite_source_sha\": \"$GITHUB_SHA\"" install-tree/data/nanosuite/build-manifest.json
           grep -Fq '"public_status": "/data/nanosuite/status.bin"' install-tree/data/nanosuite/build-manifest.json
           grep -Fq '"primary_log": "/data/nanosuite/nanosuite.log"' install-tree/data/nanosuite/build-manifest.json
           grep -Fq '"singleton_lock": "/data/nanosuite/nanosuite.lock"' install-tree/data/nanosuite/build-manifest.json
@@ -141,7 +143,10 @@ jobs:
       - name: Final offline audit
         run: |
           set -euo pipefail
-          python3 tools/audit_install_tree.py --tree install-tree --repo-root .
+          python3 tools/audit_install_tree.py \
+            --tree install-tree \
+            --repo-root . \
+            --expected-suite-sha "$GITHUB_SHA"
 
       - name: Create one candidate ZIP
         run: |
