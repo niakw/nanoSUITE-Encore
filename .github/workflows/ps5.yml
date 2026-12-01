@@ -191,13 +191,35 @@ jobs:
             --repo-root . \
             --expected-suite-sha "$GITHUB_SHA"
 
-      - name: Create one candidate ZIP
+      - name: Create one reproducible candidate ZIP
         run: |
           set -euo pipefail
           ZIP="nanoSUITE-Encore-ci-${GITHUB_SHA}-PS5-13.60.zip"
-          (cd install-tree && zip -q -X -r "../$ZIP" data)
+          REPRO="${ZIP%.zip}.repro.zip"
+          SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$GITHUB_SHA")"
+          export TZ=UTC
+
+          # Normalize mtimes and feed zip an explicit lexical entry order.
+          find install-tree/data -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
+          (
+            cd install-tree
+            LC_ALL=C find data -print | LC_ALL=C sort | zip -q -X "../$ZIP" -@
+            LC_ALL=C find data -print | LC_ALL=C sort | zip -q -X "../$REPRO" -@
+          )
+          cmp "$ZIP" "$REPRO"
+          rm -f "$REPRO"
+
           unzip -t "$ZIP"
-          test "$(unzip -Z1 "$ZIP" | grep -Ec '/(nanofirewall|nanodns)\.elf$' || true)" = "0"
+          test "$(unzip -Z1 "$ZIP" | grep -Ec '/(nanofirewall|nanodns)\.elf
+      - name: Upload integrated candidate
+        uses: actions/upload-artifact@v7
+        with:
+          name: nanoSUITE-Encore
+          path: |
+            nanoSUITE-Encore-ci-*-PS5-13.60.zip
+            nanoSUITE-Encore-ci-*-PS5-13.60.zip.sha256
+          if-no-files-found: error
+ || true)" = "0"
           test "$(unzip -Z1 "$ZIP" | grep -c 'data/pldmgr/payloads/local/nanosuite/nanosuite.elf')" = "1"
           sha256sum "$ZIP" | tee "$ZIP.sha256"
 
