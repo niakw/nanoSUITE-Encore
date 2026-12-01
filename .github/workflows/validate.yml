@@ -36,6 +36,14 @@ jobs:
           test "$(grep -R -F 'suite_scenet_ps5_client_acquire(' .transform-firewall/src/{route_containment_ps5.c,native_selective_route_ps5.c,sce_net_dump_ps5.c,sony_adapter.c} | wc -l)" -ge 4
           ! grep -R -E 'c->net_init\(\)|s->net_init\(\)|g_dump\.net_init\(\)|a->net_init\(\)' .transform-firewall/src/{route_containment_ps5.c,native_selective_route_ps5.c,sce_net_dump_ps5.c,sony_adapter.c}
           ! grep -R -E 'c->net_term\(\)|s->net_term\(\)|g_dump\.net_term\(\)|a->net_term\(\)' .transform-firewall/src/{route_containment_ps5.c,native_selective_route_ps5.c,sce_net_dump_ps5.c,sony_adapter.c}
+          ! grep -R -F '(void)suite_scenet_ps5_client_release' .transform-firewall/src/{route_containment_ps5.c,native_selective_route_ps5.c,sce_net_dump_ps5.c,sony_adapter.c}
+          grep -Fq 'g_dump_shared_scenet_compromised=1' .transform-firewall/src/sce_net_dump_ps5.c
+          grep -Fq 'nf_sce_net_dump_shared_scenet_compromised(void)' .transform-firewall/src/sce_net_dump_ps5.c
+          grep -Fq 'nf_sce_net_dump_shared_scenet_compromised(void);' .transform-firewall/src/sce_net_dump_ps5.h
+          grep -Fq 'SCE_NET_DUMP_PROBE owner=COMPROMISED' .transform-firewall/src/runtime_main.c
+          grep -Fq 'SCE_NET_DUMP_PROBE shutdown-owner=COMPROMISED' .transform-firewall/src/runtime_main.c
+          grep -Fq 'native-selective recovery shared-scenet release=FAILED' .transform-firewall/src/native_selective_route_ps5.c
+          grep -Fq 'sony-adapter shared-scenet release=FAILED' .transform-firewall/src/sony_adapter.c
           grep -Fq 'reason=PROFILE_FALLBACK' .transform-firewall/src/runtime_main.c
           grep -Fq 'int suite_dns_last = suite_dns.last_result;' .transform-firewall/src/runtime_main.c
           ! grep -Fq 'int suite_dns_last = -99;' .transform-firewall/src/runtime_main.c
