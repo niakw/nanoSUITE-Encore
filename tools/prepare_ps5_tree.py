@@ -340,6 +340,8 @@ def patch_runtime_main(firewall: Path) -> None:
         "        nf_log_puts(\"[nanosuite] dns=DISABLED_CONFIG firewall=VERIFIED\");\n"
         "    }\n\n"
         + start_marker
+        + "    (void)suite_publish_global_status(result,&runtime,status_assurance,\n"
+          "                                     suite_dns_enabled,suite_dns_last,&suite_dns);\n"
     )
     text = replace_once(text, start_marker, start_block, "DNS startup injection")
 
