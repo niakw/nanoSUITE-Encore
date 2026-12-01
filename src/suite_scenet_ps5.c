@@ -44,9 +44,11 @@ static int owner_init(void *opaque) {
 
     g->init_raw = g->init();
     if (g->init_raw < 0) return -1;
-    if (g->init_expected_known &&
-        g->init_raw != g->init_expected_raw)
-        return -1;
+    /*
+     * A non-negative native Init has happened and must be owned before any
+     * exact raw-value qualification. Exact ABI rejection is handled by
+     * open_internal(), which can then balance the successful Init with Term.
+     */
     return 0;
 }
 
@@ -130,6 +132,24 @@ static suite_scenet_result open_internal(
 
     g_net.base_lease = 1;
     g_net.opened = 1;
+
+    /*
+     * Exact lifecycle users qualify the successful native Init only after
+     * the owner has claimed it, but still before any shared pool/socket state
+     * is created. A mismatch is therefore safely balanced with one Term.
+     */
+    if (exact_lifecycle && g_net.init_raw != expected_init_raw) {
+        rc = suite_net_release(&g_net.owner);
+        if (rc == SUITE_NET_OK) {
+            g_net.base_lease = 0;
+            dlclose(g_net.module);
+            memset(&g_net, 0, sizeof(g_net));
+            return SUITE_SCENET_INIT_FAILED;
+        }
+        g_net.close_failure = SUITE_SCENET_TERM_FAILED;
+        return g_net.close_failure;
+    }
+
     g_net.pool_id = g_net.pool_create("nanosuite", SUITE_SCENET_POOL_BYTES, 0);
     if (g_net.pool_id < 0) {
         rc = suite_net_release(&g_net.owner);
