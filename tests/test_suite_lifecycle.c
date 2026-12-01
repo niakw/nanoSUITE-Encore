@@ -93,10 +93,6 @@ static suite_component_ops ops(fake_component *c) {
     return o;
 }
 
-static void append_events(int *out, size_t *n, const fake_component *c) {
-    for (size_t i = 0; i < c->count; ++i) out[(*n)++] = c->events[i];
-}
-
 static void test_full_start_and_stop(void) {
     fake_component net = component(EV_NET_PREPARE, EV_NET_START, EV_NET_VERIFY, EV_NET_STOP);
     fake_component fw = component(EV_FW_PREPARE, EV_FW_START, EV_FW_VERIFY, EV_FW_STOP);
@@ -135,39 +131,6 @@ typedef struct {
     size_t count;
 } global_trace;
 
-typedef struct {
-    global_trace *trace;
-    int event;
-    suite_component_result result;
-} trace_call;
-
-static suite_component_result traced(void *ctx) {
-    trace_call *c = ctx;
-    c->trace->events[c->trace->count++] = c->event;
-    return c->result;
-}
-
-static suite_component_ops trace_ops(
-    trace_call *prepare,
-    trace_call *start,
-    trace_call *verify,
-    trace_call *tick,
-    trace_call *stop) {
-    suite_component_ops o = {
-        .prepare = prepare ? traced : NULL,
-        .start = start ? traced : NULL,
-        .verify = verify ? traced : NULL,
-        .tick = tick ? traced : NULL,
-        .stop = stop ? traced : NULL,
-        .ctx = NULL,
-    };
-    /*
-     * A suite_component_ops has one shared ctx, so the global ordering test
-     * uses one small dispatcher object per component below instead.
-     */
-    (void)o;
-    return (suite_component_ops){0};
-}
 
 typedef struct {
     global_trace *trace;
