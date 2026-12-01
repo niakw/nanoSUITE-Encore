@@ -102,6 +102,13 @@ def patch_runtime_paths(firewall: Path) -> None:
         '#define NF_PS5_RUNTIME_DIR "/data/nanosuite/firewall"',
         "runtime directory",
     )
+
+    text = replace_once(
+        text,
+        '#define NF_PS5_LOCK_PATH NF_PS5_RUNTIME_DIR "/nanofirewall.lock"',
+        '#define NF_PS5_LOCK_PATH "/data/nanosuite/nanosuite.lock"',
+        "suite singleton lock",
+    )
     path.write_text(text, encoding="utf-8")
 
 
@@ -515,6 +522,19 @@ def patch_runtime_main(firewall: Path) -> None:
         'process-label=nanofirewall thread-name-rc=',
         'process-label=nanosuite thread-name-rc=',
         "process label log",
+    )
+
+    text = replace_once(
+        text,
+        'NF_PS5_RUNTIME_DIR "/nanofirewall.log"',
+        '"/data/nanosuite/nanosuite.log"',
+        "suite main log",
+    )
+    text = replace_once(
+        text,
+        'NF_PS5_RUNTIME_DIR "/nanofirewall.prev.log"',
+        '"/data/nanosuite/nanosuite.prev.log"',
+        "suite previous log",
     )
 
     path.write_text(text, encoding="utf-8")
