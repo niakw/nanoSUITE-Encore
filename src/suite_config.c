@@ -357,6 +357,11 @@ suite_config_result suite_config_write_firewall_projection(
 
     dfd=open(directory,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
     if(dfd<0)return SUITE_CONFIG_PROJECTION_FAILED;
+    {
+        struct stat st;
+        if(fstat(dfd,&st)!=0||!S_ISDIR(st.st_mode))
+            goto done;
+    }
 
     if(clock_gettime(CLOCK_MONOTONIC,&now)!=0)goto done;
     {
@@ -369,6 +374,11 @@ suite_config_result suite_config_write_firewall_projection(
 
     fd=openat(dfd,tmpname,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
     if(fd<0)goto done;
+    {
+        struct stat st;
+        if(fstat(fd,&st)!=0||!S_ISREG(st.st_mode)||st.st_nlink!=1)
+            goto done;
+    }
 
     if(write_all(fd,rendered,length)!=0||fsync(fd)!=0)goto done;
     if(close(fd)!=0){fd=-1;goto done;}
