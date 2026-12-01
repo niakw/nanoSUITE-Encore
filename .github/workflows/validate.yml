@@ -126,7 +126,7 @@ jobs:
               "suite_ps5_inspect_authid(&suite_observed_authid)"
           )
           scenet_open = main.index("suite_scenet_result net_rc=")
-          dns_abi = main.index("dns-scenet-abi=UNQUALIFIED")
+          dns_abi = main.index("INIT0_TERM0_PREPOOL")
           first_runtime = min(
               main.index("run_packet_runtime(&app"),
               main.index("run_route_runtime(&app"),
@@ -139,17 +139,12 @@ jobs:
               raise SystemExit(
                   "startup ownership/status/DNS ABI gates do not precede runtime"
               )
-          if "suite_scenet_ps5_open_exact(0,0)" not in main:
-              raise SystemExit(
-                  "integrated DNS does not use exact Init0/Term0 SceNet admission"
-              )
           for required in (
-              "suite_scenet_ps5_require_term_raw(0)",
-              "init_raw_rc!=0||init_raw!=0",
-              "expected-init=0",
-              "expected-term=0",
-              "INIT0_TERM0",
-              'suite_scenet_finalize("DNS_SCENET_ABI_REJECT")',
+              "suite_scenet_ps5_open_exact(0,0)",
+              "dns-abi=%s",
+              "INIT0_TERM0_PREPOOL",
+              "if(net_rc==SUITE_SCENET_TERM_FAILED)",
+              "_exit(20); /* singleton lock retained until process death */",
           ):
               if required not in main:
                   raise SystemExit(
