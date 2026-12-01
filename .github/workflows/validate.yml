@@ -334,17 +334,24 @@ jobs:
           )
           if runtime_done >= runtime_release:
               raise SystemExit("Firewall updater releases SceNet before join")
+          runtime_release_latch = packet.index(
+              "suite_update_scenet_compromised=1;",
+              runtime_release,
+          )
           runtime_release_fail = packet.index(
               "updater-scenet-lease=RELEASE_FAILED phase=RUNTIME_DONE",
-              runtime_release,
+              runtime_release_latch,
           )
           runtime_release_fail_end = packet.index(
               "result=NF_PACKET_RUNTIME_COMPROMISED;", runtime_release_fail
           )
-          if "suite_update_scenet_compromised=1;" not in packet[
-              runtime_release_fail:runtime_release_fail_end
-          ]:
-              raise SystemExit("runtime updater release failure is not latched")
+          if not (
+              runtime_release < runtime_release_latch <
+              runtime_release_fail < runtime_release_fail_end
+          ):
+              raise SystemExit(
+                  "runtime updater release failure is not latched before compromise"
+              )
 
           stall_start = packet.index(
               "if(update.running&&!wait_worker_done(&update.done))"
