@@ -545,6 +545,111 @@ def patch_runtime_main(firewall: Path) -> None:
     )
     text = replace_once(text, stop_marker, stop_block, "DNS shutdown injection")
 
+    route_start_marker = (
+        "    nf_runtime_result result = nf_runtime_start(&runtime);\n"
+        "    if (result == NF_RUNTIME_UNQUALIFIED) {\n"
+        "        if (sony_open)\n"
+        "            (void)nf_sony_adapter_close(&sony);\n"
+        "        return 8;\n"
+        "    }\n\n"
+        "    while (g_running) {\n"
+    )
+    route_start_block = (
+        "    nf_runtime_result result = nf_runtime_start(&runtime);\n"
+        "    if (result == NF_RUNTIME_UNQUALIFIED) {\n"
+        "        if (sony_open)\n"
+        "            (void)nf_sony_adapter_close(&sony);\n"
+        "        return 8;\n"
+        "    }\n\n"
+        "    suite_dns_supervisor route_dns;\n"
+        "    const char *route_dns_profile=g_suite_config_loaded?\n"
+        "        g_suite_config.dns_profile:SUITE_DNS_DEFAULT_PROFILE;\n"
+        "    int route_dns_enabled=g_suite_config_loaded&&g_suite_config.dns_enabled;\n"
+        "    suite_dns_supervisor_init(&route_dns,route_dns_profile,53u,\n"
+        "                              route_dns_enabled,g_suite_dns_privileged,NULL);\n"
+        "    int route_dns_last=route_dns.last_result;\n"
+        "    suite_global_status_begin(\n"
+        "        app->status.boot_sec,app->status.boot_usec,app->status.heartbeat_ms);\n"
+        "    if(g_running&&result==NF_RUNTIME_OK&&\n"
+        "       runtime.session.state==NF_STATE_VERIFIED&&route_dns_enabled){\n"
+        "        route_dns_last=suite_dns_supervisor_start(&route_dns);\n"
+        "        nf_log_printf(\"[nanosuite] route-fallback dns-start=%s lease=%s firewall=ROUTE_ISOLATION_V1\\n\",\n"
+        "                      route_dns_last==0?\"VERIFIED\":\n"
+        "                      route_dns_last>0?\"DEGRADED_RETRYING\":\"COMPROMISED\",\n"
+        "                      route_dns.lease_active?\"ACTIVE\":\n"
+        "                      suite_scenet_result_name(route_dns.last_lease_result));\n"
+        "    }\n"
+        "    (void)suite_publish_global_status_values(\n"
+        "        (uint8_t)runtime.session.state,\n"
+        "        (uint8_t)((result==NF_RUNTIME_OK&&runtime.session.state==NF_STATE_VERIFIED)?\n"
+        "                  NF_STATUS_POLICY_ROUTE_ISOLATION_V1:NF_STATUS_POLICY_NONE),\n"
+        "        result==NF_RUNTIME_COMPROMISED||runtime.session.recovery_compromised,\n"
+        "        route_dns_enabled,route_dns_last,&route_dns.bridge);\n"
+        "    uint64_t route_next_suite_status=monotonic_ms()+app->status.heartbeat_ms;\n\n"
+        "    while (g_running) {\n"
+    )
+    text = replace_once(
+        text, route_start_marker, route_start_block,
+        "route fallback DNS startup",
+    )
+
+    route_tick_marker = (
+        "        result = nf_runtime_tick(&runtime);\n"
+        "        if (policy->runtime.mode == NF_MODE_OBSERVE &&\n"
+    )
+    route_tick_block = (
+        "        result = nf_runtime_tick(&runtime);\n"
+        "        if(result==NF_RUNTIME_OK&&runtime.session.state==NF_STATE_VERIFIED&&\n"
+        "           route_dns_enabled){\n"
+        "            int dns_rc=suite_dns_supervisor_tick(&route_dns);\n"
+        "            if(dns_rc!=route_dns_last){\n"
+        "                nf_log_printf(\"[nanosuite] route-fallback dns-runtime=%s firewall=UNCHANGED\\n\",\n"
+        "                              dns_rc==0?\"VERIFIED\":\n"
+        "                              dns_rc>0?\"DEGRADED_RETRYING\":\"COMPROMISED\");\n"
+        "                route_dns_last=dns_rc;\n"
+        "            }\n"
+        "        }\n"
+        "        if(result!=NF_RUNTIME_OK||monotonic_ms()>=route_next_suite_status){\n"
+        "            (void)suite_publish_global_status_values(\n"
+        "                (uint8_t)runtime.session.state,\n"
+        "                (uint8_t)((result==NF_RUNTIME_OK&&runtime.session.state==NF_STATE_VERIFIED)?\n"
+        "                          NF_STATUS_POLICY_ROUTE_ISOLATION_V1:NF_STATUS_POLICY_NONE),\n"
+        "                result==NF_RUNTIME_COMPROMISED||runtime.session.recovery_compromised,\n"
+        "                route_dns_enabled,route_dns_last,&route_dns.bridge);\n"
+        "            route_next_suite_status=monotonic_ms()+app->status.heartbeat_ms;\n"
+        "        }\n"
+        "        if (policy->runtime.mode == NF_MODE_OBSERVE &&\n"
+    )
+    text = replace_once(
+        text, route_tick_marker, route_tick_block,
+        "route fallback DNS tick and global status",
+    )
+
+    route_stop_marker = (
+        "    int exit_code = 0;\n"
+        "    if (policy->runtime.mode == NF_MODE_NO_INTERNET &&\n"
+    )
+    route_stop_block = (
+        "    {\n"
+        "        int route_dns_stop=suite_dns_supervisor_stop(&route_dns);\n"
+        "        if(route_dns_stop!=0){\n"
+        "            nf_log_printf(\"[nanosuite] route-fallback shutdown: DNS teardown=%s lease=%s; route firewall retained\\n\",\n"
+        "                          suite_dns_stop_failure_name(route_dns.stop_failure),\n"
+        "                          suite_scenet_result_name(route_dns.last_lease_result));\n"
+        "            if(g_suite_status_ready){suite_status_ps5_remove(&g_suite_status);g_suite_status_ready=0;}\n"
+        "            return NF_EXIT_SUITE_DNS_STALLED;\n"
+        "        }\n"
+        "        if(g_suite_status_ready){suite_status_ps5_remove(&g_suite_status);g_suite_status_ready=0;}\n"
+        "        nf_log_puts(\"[nanosuite] route-fallback shutdown: DNS drained before route restore\");\n"
+        "    }\n"
+        "    int exit_code = 0;\n"
+        "    if (policy->runtime.mode == NF_MODE_NO_INTERNET &&\n"
+    )
+    text = replace_once(
+        text, route_stop_marker, route_stop_block,
+        "route fallback DNS teardown",
+    )
+
     text = replace_once(
         text,
         'syscall(SYS_thr_set_name,-1,"nanofirewall")',
