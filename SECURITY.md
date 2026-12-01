@@ -59,7 +59,7 @@ Upstream replies must match the request identity and are rejected if protected a
 
 ## Filesystem safety
 
-Runtime config/status publication uses bounded files and no-follow/openat-style operations where implemented. The global suite status is published atomically.
+Runtime config/status publication uses bounded files and no-follow/openat-style operations where implemented. File contents are fsynced before atomic rename; directory fsync is also used when the underlying PS5 filesystem supports it, while explicit unsupported-operation errors do not block startup or shutdown. The global suite status is published atomically.
 
 ## Qualification boundary
 
