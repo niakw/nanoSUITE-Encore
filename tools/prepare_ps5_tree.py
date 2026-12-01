@@ -1309,6 +1309,32 @@ def main() -> None:
         if forbidden in legacy_guard_source:
             fail(f"legacy resident guard has side effect: {forbidden}")
 
+    if runtime.count("suite_legacy_residents_probe(&legacy_path)") != 3:
+        fail("legacy resident guard must cover startup, packet runtime and route runtime")
+    packet_function = runtime.split("static int run_packet_runtime(", 1)[1].split(
+        "static int run_observe_runtime", 1
+    )[0]
+    for required in (
+        "suite_next_legacy_probe",
+        "runtime-conflict legacy-resident=",
+        "result=NF_PACKET_RUNTIME_COMPROMISED",
+        "firewall=RETAIN_FAIL_CLOSED",
+    ):
+        if required not in packet_function:
+            fail(f"packet legacy runtime guard missing: {required}")
+    route_function_for_guard = runtime.split(
+        "static int run_route_runtime(", 1
+    )[1].split("int main(void)", 1)[0]
+    for required in (
+        "route_next_legacy_probe",
+        "route_legacy_conflict=1",
+        "result=NF_RUNTIME_COMPROMISED",
+        "route-firewall=RETAIN_FAIL_CLOSED",
+        "!route_legacy_conflict&&policy->runtime.mode == NF_MODE_NO_INTERNET",
+    ):
+        if required not in route_function_for_guard:
+            fail(f"route legacy runtime guard missing: {required}")
+
     packet_dns_stop_at = runtime.index("suite_dns_supervisor_stop(&suite_dns)")
     packet_route_restore_at = runtime.index(
         "nf_native_selective_route_ps5_restore(&native_selective)",
