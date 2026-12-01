@@ -110,12 +110,9 @@ jobs:
           grep -Fq 'admission=LISTENER_CAPABILITY firewall=ROUTE_ISOLATION_V1' firewall/src/runtime_main.c
           grep -Fq '[nanosuite] build-commit=%s firewall-base=%s bearssl=%s startup-path=COMMON' firewall/src/runtime_main.c
           grep -Fq 'global-status-preflight=CLEAR network-mutation=NONE' firewall/src/runtime_main.c
+          grep -Fq 'suite_scenet_ps5_open_exact(0,0)' firewall/src/runtime_main.c
+          grep -Fq 'INIT0_TERM0_PREPOOL' firewall/src/runtime_main.c
           grep -Fq 'if(net_rc==SUITE_SCENET_TERM_FAILED)' firewall/src/runtime_main.c
-          grep -Fq 'suite_scenet_ps5_require_term_raw(0)' firewall/src/runtime_main.c
-          grep -Fq 'init_raw_rc!=0||init_raw!=0' firewall/src/runtime_main.c
-          grep -Fq 'dns-scenet-abi=UNQUALIFIED' firewall/src/runtime_main.c
-          grep -Fq 'expected-init=0' firewall/src/runtime_main.c
-          grep -Fq 'expected-term=0' firewall/src/runtime_main.c
           grep -Fq 'dns-abi=%s' firewall/src/runtime_main.c
           grep -Fq '_exit(20); /* singleton lock retained until process death */' firewall/src/runtime_main.c
           grep -Fq 'singleton-lock=RETAINED_UNTIL_PROCESS_DEATH' firewall/src/runtime_main.c
