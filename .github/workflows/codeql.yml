@@ -61,7 +61,8 @@ jobs:
           sudo apt-get install -y clang-18 lld-18
           test "$(git -C .codeql-sdk rev-parse HEAD)" = "4122b714c7e7a9449d403812b9d640bf7a55af3f"
           make -C .codeql-sdk DESTDIR="$RUNNER_TEMP/ps5-sdk" clean install
-          echo "PS5_PAYLOAD_SDK=$RUNNER_TEMP/ps5-sdk" >> "$GITHUB_ENV"
+          export PS5_PAYLOAD_SDK="$RUNNER_TEMP/ps5-sdk"
+          echo "PS5_PAYLOAD_SDK=$PS5_PAYLOAD_SDK" >> "$GITHUB_ENV"
 
           python3 tools/prepare_ps5_tree.py --suite . --firewall .codeql-firewall
           git -C .codeql-firewall diff --check
