@@ -2,3 +2,4 @@ build/
 *.elf
 *.o
 .DS_Store
+.component-src/

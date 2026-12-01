@@ -2,20 +2,31 @@ CC ?= cc
 CFLAGS ?= -Wall -Wextra -Werror -pedantic -std=c11 -O2
 
 BUILD_DIR := build
-TEST_BIN := $(BUILD_DIR)/test_suite_lifecycle
+LIFECYCLE_TEST := $(BUILD_DIR)/test_suite_lifecycle
+DNS_POLICY_TEST := $(BUILD_DIR)/test_dns_policy
 
-.PHONY: all test clean
+.PHONY: all test generate check-generated clean
 
 all: test
 
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
 
-$(TEST_BIN): src/suite_lifecycle.c src/suite_lifecycle.h src/component_api.h tests/test_suite_lifecycle.c | $(BUILD_DIR)
+$(LIFECYCLE_TEST): src/suite_lifecycle.c src/suite_lifecycle.h src/component_api.h tests/test_suite_lifecycle.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -Isrc -o $@ src/suite_lifecycle.c tests/test_suite_lifecycle.c
 
-test: $(TEST_BIN)
-	./$(TEST_BIN)
+$(DNS_POLICY_TEST): src/dns_policy.c src/dns_policy.h src/dns_mask.h src/generated/dns_mandatory_masks.inc tests/test_dns_policy.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -Isrc -o $@ src/dns_policy.c tests/test_dns_policy.c
+
+generate:
+	python3 tools/generate_dns_policy.py
+
+check-generated:
+	python3 tools/generate_dns_policy.py --check
+
+test: check-generated $(LIFECYCLE_TEST) $(DNS_POLICY_TEST)
+	./$(LIFECYCLE_TEST)
+	./$(DNS_POLICY_TEST)
 	python3 tools/check_components.py COMPONENTS.lock
 
 clean:

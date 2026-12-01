@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Build and run lifecycle contracts
+      - name: Build and run lifecycle + DNS policy contracts
         run: make test
       - name: Compile with sanitizers
         run: |
@@ -23,6 +23,11 @@ jobs:
             -Isrc -o build/test_suite_lifecycle_san \
             src/suite_lifecycle.c tests/test_suite_lifecycle.c
           ASAN_OPTIONS=detect_leaks=1 ./build/test_suite_lifecycle_san
+          cc -Wall -Wextra -Werror -std=c11 -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Isrc -o build/test_dns_policy_san \
+            src/dns_policy.c tests/test_dns_policy.c
+          ASAN_OPTIONS=detect_leaks=1 ./build/test_dns_policy_san
       - name: Ensure no release claim exists yet
         run: |
           grep -q "No public release yet" README.md
