@@ -96,6 +96,28 @@ class ComponentPinContractTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("top-level keys drifted", result.stdout)
 
+    def test_malformed_component_container_is_rejected_cleanly(self):
+        data = json.loads(LOCK.read_text(encoding="utf-8"))
+        data["components"] = []
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "COMPONENTS.lock"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            result = self.run_checker(path)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("components must be an object", result.stdout)
+        self.assertNotIn("Traceback", result.stdout)
+
+    def test_malformed_component_entry_is_rejected_cleanly(self):
+        data = json.loads(LOCK.read_text(encoding="utf-8"))
+        data["components"]["dns"] = "not-an-object"
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "COMPONENTS.lock"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            result = self.run_checker(path)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("dns must be an object", result.stdout)
+        self.assertNotIn("Traceback", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
