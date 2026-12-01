@@ -74,7 +74,7 @@ Use a single candidate build for the sequence.
 12. Keep the resident active long enough to observe reconciliation.
 13. Stop normally.
 14. Confirm the Firewall update worker drains/releases its SceNet lease first, then DNS drains/releases its lease, all before Firewall restoration.
-15. Exercise `no_internet`; if the route-isolation fallback is selected, confirm the log reports the route-fallback DNS supervisor and that DNS drains before route restoration.
+15. Exercise `no_internet`; if the route-isolation fallback is selected, confirm the log reports the route-fallback DNS supervisor and that DNS drains before route restoration. If you induce/observe a route-restore failure, confirm the Sony SceNet lease/native recovery context are retained and reboot/network-reset before continuing.
 16. Cold start and verify normal network state is restored before relaunch.
 17. Relaunch the same candidate and verify no stale ownership failure.
 18. While nanoSUITE is resident, deliberately start a standalone parent and confirm nanoSUITE reports a runtime legacy conflict / compromised state and retains protection instead of performing a normal Firewall/route restore. On the `no_internet` route fallback, confirm the log says the Sony SceNet lease is retained too; reboot/network-reset afterwards before further tests.
