@@ -97,6 +97,13 @@ jobs:
           )
           if compromise_gate not in global_status:
               raise SystemExit("component compromise does not dominate global status")
+          if (
+              "nf_ipfw_qualification_allows_runtime" in global_status
+              or "13,60" in global_status
+          ):
+              raise SystemExit(
+                  "public status re-qualifies a hardcoded firmware instead of consuming runtime assurance"
+              )
 
           main = runtime.split("int main(void) {", 1)[1]
           if (
