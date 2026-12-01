@@ -12,8 +12,9 @@ This is defense in depth, not an absolute universal protection guarantee.
 - One process owns the integrated runtime.
 - One shared SceNet owner performs process-level Init/Term.
 - One shared 64 KiB SceNet pool supports socket-based DNS operation.
-- Every Firewall backend and the DNS worker owns an explicit SceNet lease while active.
+- Every Firewall backend, the Firewall startup update worker and the DNS worker own explicit SceNet leases while active.
 - Final pool destruction and SceNet Term are forbidden while any client lease remains.
+- A stalled Firewall update worker retains its SceNet lease, so abnormal shutdown cannot terminate shared networking underneath live native resolver code.
 - Firewall admission precedes DNS global verification.
 - DNS success never upgrades a failed Firewall.
 - DNS failure never automatically tears down an already verified Firewall during runtime.
