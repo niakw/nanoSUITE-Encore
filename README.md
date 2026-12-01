@@ -31,7 +31,7 @@ The repository currently has:
 - one integrated PS5 ELF build;
 - one process label: `nanosuite`;
 - one singleton runtime;
-- a read-only legacy-resident guard that refuses active standalone nanoFIREWALL/nanoDNS locks before log/config/network side effects;
+- a read-only legacy-resident guard that refuses active standalone nanoFIREWALL/nanoDNS locks before log/config/network side effects and keeps monitoring them while resident;
 - one shared `sceNetInit` / `sceNetTerm` lifecycle;
 - one shared **64 KiB SceNet socket pool**, matching nanoDNS 13.60 requirements;
 - explicit SceNet client leases for Firewall backends, the startup update worker and the DNS supervisor;
@@ -106,7 +106,7 @@ The transformed Firewall source is also run through the parent nanoFIREWALL Pyth
 13. publish the global suite status;
 14. enter Firewall reconciliation + DNS worker operation.
 
-A stale **unlocked** legacy lock file is accepted; nanoSUITE checks the kernel record-lock state rather than treating file existence as a running process.
+A stale **unlocked** legacy lock file is accepted; nanoSUITE checks the kernel record-lock state rather than treating file existence as a running process. The same read-only probe runs periodically while nanoSUITE is resident. If a standalone parent becomes active later, the suite publishes a compromised state and retains the current protective Firewall/route state instead of performing a concurrent normal restore.
 
 DNS is never allowed to upgrade a failed Firewall to global `VERIFIED`. If the loader AuthID is missing, different or unreadable, DNS remains degraded rather than changing the process identity underneath the Firewall.
 
