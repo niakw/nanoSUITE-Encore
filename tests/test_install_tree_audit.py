@@ -24,7 +24,7 @@ class InstallTreeAuditTests(unittest.TestCase):
             b"ELF\0"
             b"[nanosuite] build-commit=%s firewall-base=%s bearssl=%s startup-path=COMMON\0"
             + (b"1" * 40) + b"\0"
-            + (b"3" * 40) + b"\0"
+            + b"f46893df0efabc1d93ce98b373a76e7d85f320cd\0"
             + b"7bea48e5e850ab4cafbe68d3765cdaba13a86d6f\0"
             + b"/data/nanosuite/nanodns4096.ini\0"
             + b"/data/nanosuite/status.bin\0"
@@ -58,11 +58,16 @@ class InstallTreeAuditTests(unittest.TestCase):
         manifest = {
             "schema": 2,
             "suite_source_sha": "1" * 40,
-            "firewall_validated_release_sha": "2" * 40,
-            "firewall_integration_source_sha": "3" * 40,
-            "dns_validated_release_sha": "4" * 40,
-            "dns_integration_source_sha": "5" * 40,
-            "ps5_sdk_sha": "6" * 40,
+            "firewall_validated_release_sha":
+                "f46893df0efabc1d93ce98b373a76e7d85f320cd",
+            "firewall_integration_source_sha":
+                "f46893df0efabc1d93ce98b373a76e7d85f320cd",
+            "dns_validated_release_sha":
+                "41e0867ff935b9effff071a86b98d5708850db29",
+            "dns_integration_source_sha":
+                "697e8f7c362954353ea2275dd1bde907c54d19c7",
+            "ps5_sdk_sha":
+                "4122b714c7e7a9449d403812b9d640bf7a55af3f",
             "bearssl_sha": "7bea48e5e850ab4cafbe68d3765cdaba13a86d6f",
             "integration": "single-elf-shared-scenet-dns-worker-suite-status-v2",
             "runtime_root": "/data/nanosuite",
@@ -176,7 +181,11 @@ class InstallTreeAuditTests(unittest.TestCase):
             tree = self.make_tree(Path(td))
             payload = tree / "data/pldmgr/payloads/local/nanosuite/nanosuite.elf"
             payload.write_bytes(
-                payload.read_bytes().replace(b"3" * 40, b"7" * 40, 1)
+                payload.read_bytes().replace(
+                    b"f46893df0efabc1d93ce98b373a76e7d85f320cd",
+                    b"7" * 40,
+                    1,
+                )
             )
             result = self.run_audit(tree)
             self.assertNotEqual(result.returncode, 0)
@@ -196,6 +205,17 @@ class InstallTreeAuditTests(unittest.TestCase):
             result = self.run_audit(tree)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("does not embed the manifest BearSSL", result.stdout)
+
+    def test_dns_manifest_source_must_match_component_lock(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tree = self.make_tree(Path(td))
+            manifest_path = tree / "data/nanosuite/build-manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["dns_integration_source_sha"] = "d" * 40
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            result = self.run_audit(tree)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("dns_integration_source_sha", result.stdout)
 
 
 if __name__ == "__main__":
