@@ -107,7 +107,7 @@ static void test_term_failure_retains_context(void) {
     assert(suite_net_acquire(&o) == SUITE_NET_BAD_STATE);
     assert(suite_net_finalize(&o) == SUITE_NET_TERM_FAILED);
     assert(f.init_calls == 1);
-    assert(f.term_calls == 2);
+    assert(f.term_calls == 1);
 }
 
 static void test_bad_state_guards(void) {
