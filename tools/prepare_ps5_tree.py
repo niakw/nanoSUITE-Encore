@@ -36,6 +36,10 @@ SUITE_FILES = [
     "suite_scenet_ps5.c",
     "suite_config.h",
     "suite_config.c",
+    "suite_status_wire.h",
+    "suite_status_wire.c",
+    "suite_status_ps5.h",
+    "suite_status_ps5.c",
 ]
 
 SUITE_C_SOURCES = [
@@ -50,6 +54,8 @@ SUITE_C_SOURCES = [
     "src/nanosuite/suite_net_owner.c",
     "src/nanosuite/suite_scenet_ps5.c",
     "src/nanosuite/suite_config.c",
+    "src/nanosuite/suite_status_wire.c",
+    "src/nanosuite/suite_status_ps5.c",
 ]
 
 
@@ -144,7 +150,8 @@ def patch_runtime_main(firewall: Path) -> None:
         '#include "nanosuite/suite_dns_bridge.h"\n'
         '#include "nanosuite/suite_privilege_ps5.h"\n'
         '#include "nanosuite/suite_scenet_ps5.h"\n'
-        '#include "nanosuite/suite_config.h"\n',
+        '#include "nanosuite/suite_config.h"\n'
+        '#include "nanosuite/suite_status_ps5.h"\n',
         "suite includes",
     )
 
