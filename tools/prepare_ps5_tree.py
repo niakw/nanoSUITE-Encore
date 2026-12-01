@@ -1499,12 +1499,21 @@ def main() -> None:
             fail(f"route legacy runtime guard missing: {required}")
 
     packet_dns_stop_at = runtime.index("suite_dns_supervisor_stop(&suite_dns)")
+    packet_status_remove_at = runtime.index(
+        'suite_global_status_remove_checked("PACKET_PRE_FIREWALL_RESTORE")',
+        packet_dns_stop_at,
+    )
     packet_route_restore_at = runtime.index(
         "nf_native_selective_route_ps5_restore(&native_selective)",
-        runtime.index("shutdown: update worker drained"),
+        packet_status_remove_at,
     )
-    if packet_dns_stop_at > packet_route_restore_at:
-        fail("packet DNS supervisor teardown must precede selective route restoration")
+    if not (
+        packet_dns_stop_at < packet_status_remove_at < packet_route_restore_at
+    ):
+        fail(
+            "packet shutdown must drain DNS and prove public-status removal "
+            "before selective route restoration"
+        )
 
     route_function = runtime.split("static int run_route_runtime(", 1)[1].split(
         "int main(void)", 1
@@ -1512,10 +1521,24 @@ def main() -> None:
     route_dns_stop_at = route_function.index(
         "suite_dns_supervisor_stop(&route_dns)"
     )
-    route_restore_at = route_function.index("nf_runtime_restore(&runtime)")
-    sony_close_at = route_function.index("nf_sony_adapter_close(&sony)", route_restore_at)
-    if not (route_dns_stop_at < route_restore_at < sony_close_at):
-        fail("route DNS teardown must precede route restoration and Sony lease release")
+    route_status_remove_at = route_function.index(
+        'suite_global_status_remove_checked("ROUTE_PRE_RESTORE")',
+        route_dns_stop_at,
+    )
+    route_restore_at = route_function.index(
+        "nf_runtime_restore(&runtime)", route_status_remove_at
+    )
+    sony_close_at = route_function.index(
+        "nf_sony_adapter_close(&sony)", route_restore_at
+    )
+    if not (
+        route_dns_stop_at < route_status_remove_at <
+        route_restore_at < sony_close_at
+    ):
+        fail(
+            "route shutdown must drain DNS, prove public-status removal, "
+            "restore routes, then release Sony lease"
+        )
 
     supervisor = (
         firewall / "src" / "nanosuite" / "suite_dns_supervisor.c"
