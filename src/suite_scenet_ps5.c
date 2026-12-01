@@ -26,6 +26,8 @@ typedef struct {
 
     uint32_t client_leases[SUITE_SCENET_CLIENT_COUNT];
 
+    int init_expected_known;
+    int32_t init_expected_raw;
     int term_expected_known;
     int32_t term_expected_raw;
 
@@ -41,7 +43,11 @@ static int owner_init(void *opaque) {
     if (!g || !g->init) return -1;
 
     g->init_raw = g->init();
-    return g->init_raw < 0 ? -1 : 0;
+    if (g->init_raw < 0) return -1;
+    if (g->init_expected_known &&
+        g->init_raw != g->init_expected_raw)
+        return -1;
+    return 0;
 }
 
 static int owner_term(void *opaque) {
@@ -80,12 +86,21 @@ static int base_owner_consistent(void) {
     return g_net.owner.leases == (uint32_t)expected;
 }
 
-suite_scenet_result suite_scenet_ps5_open(void) {
+static suite_scenet_result open_internal(
+    int exact_lifecycle,
+    int32_t expected_init_raw,
+    int32_t expected_term_raw) {
     suite_net_result rc;
 
     if (g_net.opened) return SUITE_SCENET_BAD_STATE;
     memset(&g_net, 0, sizeof(g_net));
     g_net.pool_id = -1;
+    if (exact_lifecycle) {
+        g_net.init_expected_known = 1;
+        g_net.init_expected_raw = expected_init_raw;
+        g_net.term_expected_known = 1;
+        g_net.term_expected_raw = expected_term_raw;
+    }
 
     g_net.module = dlopen("libSceNet.sprx", RTLD_LAZY | RTLD_LOCAL);
     if (!g_net.module) return SUITE_SCENET_UNAVAILABLE;
@@ -105,9 +120,12 @@ suite_scenet_result suite_scenet_ps5_open(void) {
     suite_net_owner_init(&g_net.owner, owner_init, owner_term, &g_net);
     rc = suite_net_acquire(&g_net.owner);
     if (rc != SUITE_NET_OK) {
+        suite_scenet_result result =
+            rc == SUITE_NET_INIT_FAILED ?
+                SUITE_SCENET_INIT_FAILED : SUITE_SCENET_UNAVAILABLE;
         dlclose(g_net.module);
         memset(&g_net, 0, sizeof(g_net));
-        return SUITE_SCENET_UNAVAILABLE;
+        return result;
     }
 
     g_net.base_lease = 1;
@@ -129,6 +147,16 @@ suite_scenet_result suite_scenet_ps5_open(void) {
     }
 
     return SUITE_SCENET_OK;
+}
+
+suite_scenet_result suite_scenet_ps5_open(void) {
+    return open_internal(0, 0, 0);
+}
+
+suite_scenet_result suite_scenet_ps5_open_exact(
+    int32_t expected_init_raw,
+    int32_t expected_term_raw) {
+    return open_internal(1, expected_init_raw, expected_term_raw);
 }
 
 suite_scenet_result suite_scenet_ps5_client_acquire(
@@ -289,6 +317,7 @@ const char *suite_scenet_result_name(suite_scenet_result result) {
     case SUITE_SCENET_BAD_STATE: return "BAD_STATE";
     case SUITE_SCENET_TERM_FAILED: return "TERM_FAILED";
     case SUITE_SCENET_POOL_FAILED: return "POOL_FAILED";
+    case SUITE_SCENET_INIT_FAILED: return "INIT_FAILED";
     default: return "UNKNOWN";
     }
 }
