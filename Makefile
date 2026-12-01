@@ -11,6 +11,7 @@ DNS_CONFIG_TEST := $(BUILD_DIR)/test_dns_config
 DNS_REQUEST_TEST := $(BUILD_DIR)/test_dns_request
 DNS_ENGINE_TEST := $(BUILD_DIR)/test_dns_engine
 DNS_BRIDGE_TEST := $(BUILD_DIR)/test_suite_dns_bridge
+SUITE_CONFIG_TEST := $(BUILD_DIR)/test_suite_config
 
 .PHONY: all test generate check-generated clean
 
@@ -46,13 +47,16 @@ $(DNS_ENGINE_TEST): src/dns_engine.c src/dns_engine.h src/dns_request.c src/dns_
 $(DNS_BRIDGE_TEST): src/suite_dns_bridge.c src/suite_dns_bridge.h src/dns_engine.c src/dns_engine.h src/dns_request.c src/dns_request.h src/dns_config.c src/dns_config.h src/dns_upstream.c src/dns_upstream.h src/dns_wire.c src/dns_wire.h src/dns_policy.c src/dns_policy.h src/dns_mask.h src/generated/dns_mandatory_masks.inc tests/test_suite_dns_bridge.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -pthread -Isrc -o $@ src/dns_policy.c src/dns_config.c src/dns_wire.c src/dns_upstream.c src/dns_request.c src/dns_engine.c src/suite_dns_bridge.c tests/test_suite_dns_bridge.c
 
+$(SUITE_CONFIG_TEST): src/suite_config.c src/suite_config.h tests/test_suite_config.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -Isrc -o $@ src/suite_config.c tests/test_suite_config.c
+
 generate:
 	python3 tools/generate_dns_policy.py
 
 check-generated:
 	python3 tools/generate_dns_policy.py --check
 
-test: check-generated $(LIFECYCLE_TEST) $(DNS_POLICY_TEST) $(DNS_WIRE_TEST) $(DNS_UPSTREAM_TEST) $(NET_OWNER_TEST) $(DNS_CONFIG_TEST) $(DNS_REQUEST_TEST) $(DNS_ENGINE_TEST) $(DNS_BRIDGE_TEST)
+test: check-generated $(LIFECYCLE_TEST) $(DNS_POLICY_TEST) $(DNS_WIRE_TEST) $(DNS_UPSTREAM_TEST) $(NET_OWNER_TEST) $(DNS_CONFIG_TEST) $(DNS_REQUEST_TEST) $(DNS_ENGINE_TEST) $(DNS_BRIDGE_TEST) $(SUITE_CONFIG_TEST)
 	./$(LIFECYCLE_TEST)
 	./$(DNS_POLICY_TEST)
 	./$(DNS_WIRE_TEST)
@@ -62,6 +66,7 @@ test: check-generated $(LIFECYCLE_TEST) $(DNS_POLICY_TEST) $(DNS_WIRE_TEST) $(DN
 	./$(DNS_REQUEST_TEST)
 	./$(DNS_ENGINE_TEST)
 	./$(DNS_BRIDGE_TEST)
+	./$(SUITE_CONFIG_TEST)
 	python3 tools/check_components.py COMPONENTS.lock
 
 clean:
