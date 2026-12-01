@@ -1,24 +1,29 @@
-# nanoSUITE Encore unified configuration example
-# No PS5 release exists yet. Values document the intended adapter contract.
+# nanoSUITE Encore — global runtime configuration
+# This is the only user-facing runtime configuration file.
+#
+# The DNS rule/profile database remains separate because it is policy data,
+# not a competing runtime configuration.
 
 [suite]
-# strict = firewall is the primary protection gate; DNS may degrade/retry
-# without tearing down an already-verified firewall.
+# strict: Firewall is the primary admission gate. DNS may degrade/retry
+# without tearing down an already-verified Firewall.
 mode=strict
-heartbeat_ms=2000
-reconcile_ms=250
 
 [firewall]
-# Initial integration target: the v0.1.1 native-selective policy.
+# Valid values:
+# allow_internet_except | block_internet_except | no_internet | observe | rules
 mode=allow_internet_except
+reconcile_ms=250
 debug=0
 
+# LAN scope is normally auto-detected. Optional, repeat up to four times:
+# trusted_interface=wlan0
+# trusted_interface=eth0
+
 [dns]
+# 1: start the integrated DNS worker after Firewall verification.
+# 0: keep the DNS layer disabled.
 enabled=1
-# One suite-owned DNS profile path. The standalone nanoDNS paths are not
-# intended to be read concurrently by the integrated runtime.
+
+# Policy/profile must remain inside /data/nanosuite/.
 profile=/data/nanosuite/nanodns4096.ini
-bind=127.0.0.1
-bind6=::1
-timeout_ms=1500
-debug=0
