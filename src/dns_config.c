@@ -79,13 +79,23 @@ static int parse_int_strict(const char *text, int *value) {
 }
 
 static int set_bind4(suite_dns_config *cfg, const char *ip) {
-    if (inet_pton(AF_INET, ip, &cfg->bind_addr) != 1) return -1;
+    struct in_addr parsed;
+
+    if (!cfg || !ip || inet_pton(AF_INET, ip, &parsed) != 1) return -1;
+    if ((ntohl(parsed.s_addr) & 0xff000000u) != 0x7f000000u) return -1;
+
+    cfg->bind_addr = parsed;
     (void)snprintf(cfg->bind_text, sizeof(cfg->bind_text), "%s", ip);
     return 0;
 }
 
 static int set_bind6(suite_dns_config *cfg, const char *ip) {
-    if (inet_pton(AF_INET6, ip, &cfg->bind6_addr) != 1) return -1;
+    struct in6_addr parsed;
+
+    if (!cfg || !ip || inet_pton(AF_INET6, ip, &parsed) != 1) return -1;
+    if (!IN6_IS_ADDR_LOOPBACK(&parsed)) return -1;
+
+    cfg->bind6_addr = parsed;
     cfg->bind6_enabled = 1;
     (void)snprintf(cfg->bind6_text, sizeof(cfg->bind6_text), "%s", ip);
     return 0;
@@ -329,18 +339,19 @@ static int parse_buffer(suite_dns_config *cfg, char *buffer) {
         } else if (section == SECTION_UPSTREAM) {
             if (!strcasecmp(key, "server") || !strcasecmp(key, "dns")) {
                 struct in_addr tmp;
-                if (inet_pton(AF_INET, value, &tmp) != 1) continue;
+                if (inet_pton(AF_INET, value, &tmp) != 1) return -1;
                 if (!replace_upstreams) {
                     cfg->upstream_count = 0;
                     replace_upstreams = 1;
                 }
-                (void)add_upstream(cfg, value);
+                if (add_upstream(cfg, value) != 0) return -1;
             } else if (!strcasecmp(key, "timeout_ms")) {
                 int parsed;
-                if (parse_int_strict(value, &parsed) == 0 && parsed > 0)
-                    cfg->timeout_ms = parsed;
-                else
-                    cfg->timeout_ms = SUITE_DNS_DEFAULT_TIMEOUT_MS;
+                if (parse_int_strict(value, &parsed) != 0 ||
+                    parsed < SUITE_DNS_MIN_TIMEOUT_MS ||
+                    parsed > SUITE_DNS_MAX_TIMEOUT_MS)
+                    return -1;
+                cfg->timeout_ms = parsed;
             }
         } else if (section == SECTION_OVERRIDES) {
             if (add_rule(cfg, key, value) != 0) return -1;
