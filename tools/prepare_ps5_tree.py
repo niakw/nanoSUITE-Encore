@@ -1372,6 +1372,15 @@ def main() -> None:
 
     if git_head(firewall) != FIREWALL_SHA:
         fail(f"firewall HEAD must be {FIREWALL_SHA}")
+    bearssl_script = firewall / "tools" / "build_bearssl.sh"
+    if not bearssl_script.is_file():
+        fail("pinned Firewall tree missing tools/build_bearssl.sh")
+    bearssl_text = bearssl_script.read_text(encoding="utf-8")
+    if f"ref={BEARSSL_SHA}" not in bearssl_text:
+        fail(
+            "pinned Firewall BearSSL ref does not match manifest provenance "
+            f"{BEARSSL_SHA}"
+        )
     if not (suite / "COMPONENTS.lock").is_file():
         fail("suite root missing COMPONENTS.lock")
 
