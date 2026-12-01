@@ -23,17 +23,26 @@ typedef enum {
     SUITE_SCENET_UNAVAILABLE = -1,
     SUITE_SCENET_BAD_STATE = -2,
     SUITE_SCENET_TERM_FAILED = -3,
-    SUITE_SCENET_POOL_FAILED = -4
+    SUITE_SCENET_POOL_FAILED = -4,
+    SUITE_SCENET_INIT_FAILED = -5
 } suite_scenet_result;
 
 /*
  * Open exactly one process-level libSceNet initialization lease and one
- * process-level 64 KiB SceNet socket pool shared by the integrated DNS layer.
- * A non-negative sceNetInit return is accepted, matching the validated
- * route/native Firewall backends. Exact ABI users may validate init_raw
- * separately after acquiring their client lease.
+ * process-level 64 KiB SceNet socket pool shared by the integrated runtime.
+ * The flexible form accepts any non-negative sceNetInit raw result; use it
+ * only when no integrated component requires an exact lifecycle ABI.
  */
 suite_scenet_result suite_scenet_ps5_open(void);
+
+/*
+ * Exact lifecycle admission. The sceNetInit raw value is validated before
+ * the shared socket pool is created, and the final sceNetTerm must match the
+ * supplied raw value. This is the integrated nanoDNS path.
+ */
+suite_scenet_result suite_scenet_ps5_open_exact(
+    int32_t expected_init_raw,
+    int32_t expected_term_raw);
 
 /* Client leases prevent the final sceNetTerm while a backend still owns state. */
 suite_scenet_result suite_scenet_ps5_client_acquire(suite_scenet_client client);
