@@ -52,10 +52,10 @@ int main(void) {
      * Missing profile keeps the compiled mandatory policy online, but it is
      * DEGRADED/RETRYABLE rather than falsely VERIFIED.
      */
-    suite_dns_bridge_init(
-        &bridge,
-        "/tmp/nanosuite-bridge-missing-profile.ini",
-        0);
+    const char *missing_profile =
+        "/tmp/nanosuite-bridge-missing-profile.ini";
+    (void)unlink(missing_profile);
+    suite_dns_bridge_init(&bridge, missing_profile, 0);
     assert(suite_dns_bridge_start(&bridge) == 1);
     assert(bridge.started);
     assert(suite_dns_bridge_status(&bridge, &status) == 0);
@@ -63,8 +63,47 @@ int main(void) {
     assert(status.worker_alive);
     assert(status.ipv4_listener_active);
     assert(status.config_fallback);
+
+    /*
+     * A retry deadline with the profile still absent must not tear down the
+     * protective fallback listener just to discover the same failure again.
+     */
+    suite_dns_engine *fallback_engine = bridge.engine;
+    uint16_t fallback_port = status.bound_port4;
+    bridge.next_retry_ms = 0;
     assert(suite_dns_bridge_tick(&bridge) == 1);
+    assert(bridge.engine == fallback_engine);
+    assert(suite_dns_bridge_status(&bridge, &status) == 0);
+    assert(status.worker_alive);
+    assert(status.ipv4_listener_active);
+    assert(status.bound_port4 == fallback_port);
+    assert(status.config_fallback);
+
+    /*
+     * Once a valid requested profile actually appears, preflight succeeds and
+     * the bridge performs one controlled stop/prepare/start transition.
+     */
+    fp = fopen(missing_profile, "wb");
+    assert(fp);
+    assert(fputs(
+        "[general]\n"
+        "bind=127.0.0.1\n"
+        "bind6=off\n"
+        "[upstream]\n"
+        "server=76.76.2.0\n"
+        "timeout_ms=100\n",
+        fp) >= 0);
+    assert(fclose(fp) == 0);
+    bridge.next_retry_ms = 0;
+    assert(suite_dns_bridge_tick(&bridge) == 0);
+    assert(bridge.engine == fallback_engine);
+    assert(suite_dns_bridge_status(&bridge, &status) == 0);
+    assert(status.state == SUITE_DNS_VERIFIED);
+    assert(status.worker_alive);
+    assert(status.ipv4_listener_active);
+    assert(!status.config_fallback);
     assert(suite_dns_bridge_stop(&bridge) == 0);
+    (void)unlink(missing_profile);
 
     suite_dns_bridge_init(
         &bridge,
