@@ -33,6 +33,11 @@ jobs:
             -Isrc -o build/test_dns_wire_san \
             src/dns_policy.c src/dns_wire.c tests/test_dns_wire.c
           ASAN_OPTIONS=detect_leaks=1 ./build/test_dns_wire_san
+          cc -Wall -Wextra -Werror -std=c11 -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Isrc -o build/test_dns_upstream_san \
+            src/dns_policy.c src/dns_wire.c src/dns_upstream.c tests/test_dns_upstream.c
+          ASAN_OPTIONS=detect_leaks=1 ./build/test_dns_upstream_san
       - name: Ensure no release claim exists yet
         run: |
           grep -q "No public release yet" README.md
