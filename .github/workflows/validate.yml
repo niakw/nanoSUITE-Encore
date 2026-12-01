@@ -168,6 +168,16 @@ jobs:
           )
           if updater_acquire >= updater_create:
               raise SystemExit("Firewall updater starts before owning shared SceNet")
+          updater_refusal = packet.index("updater-scenet-lease=REFUSED")
+          updater_refusal_end = packet.index(
+              "github-update=unavailable-local-retained", updater_refusal
+          )
+          if "result=NF_PACKET_RUNTIME_COMPROMISED;" not in packet[
+              updater_refusal:updater_refusal_end
+          ]:
+              raise SystemExit(
+                  "Firewall updater SceNet refusal is not fail-closed"
+              )
 
           runtime_done = packet.index(
               "pthread_join(update.thread,NULL);update.running=0;"
