@@ -44,6 +44,11 @@ jobs:
       - name: Run nanoSUITE source contracts
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
 
+      - name: Compile integration tooling
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/audit_install_tree.py tools/prepare_ps5_tree.py tools/check_components.py tools/generate_dns_policy.py
+
       - name: Build and run lifecycle + DNS policy contracts
         run: make test
       - name: Compile with sanitizers
