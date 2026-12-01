@@ -1011,28 +1011,63 @@ def main() -> None:
     write_manifest(suite, firewall)
 
     runtime = (firewall / "src" / "runtime_main.c").read_text(encoding="utf-8")
-    if runtime.count("suite_dns_bridge_start(&suite_dns)") != 1:
-        fail("DNS start injection count mismatch")
-    if runtime.count("suite_dns_bridge_stop(&suite_dns)") != 1:
-        fail("DNS stop injection count mismatch")
-    if runtime.count("SUITE_SCENET_CLIENT_DNS") < 2:
-        fail("DNS must acquire and release an explicit shared SceNet lease")
-    dns_stop_at = runtime.index("suite_dns_bridge_stop(&suite_dns)")
-    dns_release_at = runtime.index(
-        "suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DNS)",
-        dns_stop_at,
-    )
-    route_restore_at = runtime.index(
+    if runtime.count("suite_dns_supervisor_start(&suite_dns)") != 1:
+        fail("packet DNS supervisor start injection count mismatch")
+    if runtime.count("suite_dns_supervisor_tick(&suite_dns)") != 1:
+        fail("packet DNS supervisor tick injection count mismatch")
+    if runtime.count("suite_dns_supervisor_stop(&suite_dns)") != 1:
+        fail("packet DNS supervisor stop injection count mismatch")
+    if runtime.count("suite_dns_supervisor_start(&route_dns)") != 1:
+        fail("route DNS supervisor start injection count mismatch")
+    if runtime.count("suite_dns_supervisor_tick(&route_dns)") != 1:
+        fail("route DNS supervisor tick injection count mismatch")
+    if runtime.count("suite_dns_supervisor_stop(&route_dns)") != 1:
+        fail("route DNS supervisor stop injection count mismatch")
+    if "suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_DNS)" in runtime or \
+       "suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DNS)" in runtime:
+        fail("runtime_main must not bypass DNS supervisor lease ownership")
+
+    packet_dns_stop_at = runtime.index("suite_dns_supervisor_stop(&suite_dns)")
+    packet_route_restore_at = runtime.index(
         "nf_native_selective_route_ps5_restore(&native_selective)",
         runtime.index("shutdown: update worker drained"),
     )
-    if not (dns_stop_at < dns_release_at < route_restore_at):
-        fail("DNS stop/release must precede selective route restoration")
-    if runtime.index("suite_dns_bridge_stop(&suite_dns)") > runtime.index(
-        "nf_native_selective_route_ps5_restore(&native_selective)",
-        runtime.index("shutdown: update worker drained"),
+    if packet_dns_stop_at > packet_route_restore_at:
+        fail("packet DNS supervisor teardown must precede selective route restoration")
+
+    route_function = runtime.split("static int run_route_runtime(", 1)[1].split(
+        "int main(void)", 1
+    )[0]
+    route_dns_stop_at = route_function.index(
+        "suite_dns_supervisor_stop(&route_dns)"
+    )
+    route_restore_at = route_function.index("nf_runtime_restore(&runtime)")
+    sony_close_at = route_function.index("nf_sony_adapter_close(&sony)", route_restore_at)
+    if not (route_dns_stop_at < route_restore_at < sony_close_at):
+        fail("route DNS teardown must precede route restoration and Sony lease release")
+
+    supervisor = (
+        firewall / "src" / "nanosuite" / "suite_dns_supervisor.c"
+    ).read_text(encoding="utf-8")
+    if supervisor.count(
+        "suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_DNS)"
+    ) != 1:
+        fail("DNS supervisor must own exactly one default SceNet acquire path")
+    if supervisor.count(
+        "suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DNS)"
+    ) != 1:
+        fail("DNS supervisor must own exactly one default SceNet release path")
+    stop_function = supervisor.split(
+        "int suite_dns_supervisor_stop(", 1
+    )[1].split(
+        "int suite_dns_supervisor_status(", 1
+    )[0]
+    if stop_function.index(
+        "suite_dns_bridge_stop(&supervisor->bridge)"
+    ) > stop_function.index(
+        "supervisor->lease_ops.release"
     ):
-        fail("DNS teardown must precede selective route restoration")
+        fail("DNS bridge teardown must precede SceNet lease release")
 
     direct_calls = {
         "src/route_containment_ps5.c": ("c->net_init()", "c->net_term()"),
