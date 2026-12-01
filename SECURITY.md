@@ -33,6 +33,8 @@ The complete parent Python contract suite is executed against the transformed so
 
 Mandatory policy is evaluated before configurable exceptions and overrides. A mandatory protected name cannot fall through to upstream resolution.
 
+If the requested DNS profile cannot be loaded, the compiled mandatory masks may continue serving as a protective fallback, but the DNS component remains `DEGRADED` and retries the requested profile. Fallback operation is never sufficient for global or DNS `VERIFIED` status.
+
 Upstream replies must match the request identity and are rejected if protected aliases/names appear in supported name-bearing records.
 
 ## Filesystem safety
