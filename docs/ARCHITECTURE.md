@@ -39,6 +39,15 @@ runtime_main (validated Firewall orchestration, transformed)
         +-- dns_upstream
 ```
 
+## Legacy resident admission
+
+Before opening the suite log or touching configuration/network state, nanoSUITE checks the standalone parent lock files:
+
+- `/data/nanofirewall/nanofirewall.lock`;
+- `/data/nanodns/resident.lock`.
+
+The guard opens an existing lock file with `O_NOFOLLOW` and uses `F_GETLK` to query whether a conflicting write lock is held. It never uses `O_CREAT`, `F_SETLK`, unlink or forced process replacement. A missing file or an unlocked stale single-link regular file is clear. A live conflicting lock is `ACTIVE`; unsafe metadata, symlinks, hard links or an unreadable/unqueryable lock are `UNPROVEN`. Both non-clear states refuse startup before AuthID, shared SceNet, DNS, routes or IPFW.
+
 ## SceNet ownership
 
 The standalone parents both interact with networking lifecycle. In nanoSUITE, only `suite_scenet_ps5` owns process-level Init/Term.
