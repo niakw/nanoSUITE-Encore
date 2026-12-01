@@ -67,6 +67,11 @@ static void test_semantic_guards(void) {
     r=verified_record();
     r.dns_state=SUITE_STATUS_DNS_DISABLED;
     r.flags&=~SUITE_STATUS_FLAG_DNS_ENABLED;
+    assert(suite_status_encode(&r,wire)==SUITE_STATUS_BAD_COMBINATION);
+
+    r=verified_record();
+    r.dns_state=SUITE_STATUS_DNS_DISABLED;
+    r.flags=0;
     assert(suite_status_encode(&r,wire)==SUITE_STATUS_OK);
 
     r=verified_record();
