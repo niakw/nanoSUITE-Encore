@@ -1422,6 +1422,34 @@ def main() -> None:
        "suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DNS)" in runtime:
         fail("runtime_main must not bypass DNS supervisor lease ownership")
 
+    packet_function = runtime.split("static int run_packet_runtime(", 1)[1].split(
+        "static int run_observe_runtime", 1
+    )[0]
+    dns_start_at = packet_function.index("suite_dns_supervisor_start(&suite_dns)")
+    updater_dns_probe_at = packet_function.index(
+        "suite_dns_bridge_status(&suite_dns.bridge,&updater_dns_status)"
+    )
+    updater_lease_at = packet_function.index(
+        "suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_FIREWALL_UPDATE)"
+    )
+    updater_create_at = packet_function.index(
+        "pthread_create(&update.thread,NULL,update_worker,&update)"
+    )
+    if not (
+        dns_start_at < updater_dns_probe_at < updater_lease_at < updater_create_at
+    ):
+        fail(
+            "Firewall updater must prove integrated DNS listener readiness "
+            "before SceNet lease/thread creation"
+        )
+    for required in (
+        "updater_dns_status.worker_alive",
+        "updater_dns_status.ipv4_listener_active",
+        "github-update=SKIPPED reason=INTEGRATED_DNS_LISTENER_UNAVAILABLE",
+    ):
+        if required not in packet_function:
+            fail(f"Firewall updater DNS readiness contract missing: {required}")
+
     main_function = runtime.split("int main(void) {", 1)[1]
     if (
         '[nanosuite] build-commit=%s firewall-base=%s bearssl=%s startup-path=COMMON'
