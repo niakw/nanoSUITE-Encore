@@ -64,18 +64,19 @@ Use a single candidate build for the sequence.
 2. With no standalone parent resident active, confirm nanoSUITE starts normally even if an old unlocked legacy lock file remains.
 3. Start either standalone parent deliberately, then confirm nanoSUITE refuses with exit `22` before creating/rotating its log or changing network state; stop the standalone before continuing.
 4. Confirm one nanoSUITE resident and no standalone nanoDNS/nanoFIREWALL resident.
-5. Confirm log reports shared SceNet ready.
-6. Confirm DNS reports verified with the expected mandatory count.
-7. Confirm the global status is present and combined state is correct.
-8. Verify a mandatory protected A name returns `0.0.0.0`.
-9. Verify a permitted name resolves through upstream DNS.
-10. Verify the Firewall target is blocked through the native selective packet-effect path.
-11. Keep the resident active long enough to observe reconciliation.
-12. Stop normally.
-13. Confirm the Firewall update worker drains/releases its SceNet lease first, then DNS drains/releases its lease, all before Firewall restoration.
-14. Exercise `no_internet`; if the route-isolation fallback is selected, confirm the log reports the route-fallback DNS supervisor and that DNS drains before route restoration.
-15. Cold start and verify normal network state is restored before relaunch.
-16. Relaunch the same candidate and verify no stale ownership failure.
+5. Confirm the log reports `dns-authid=READY_UNCHANGED` with `mutation=NONE`; if it reports mismatch/unproven, treat DNS as intentionally degraded and do not call the combined candidate qualified.
+6. Confirm log reports shared SceNet ready.
+7. Confirm DNS reports verified with the expected mandatory count.
+8. Confirm the global status is present and combined state is correct.
+9. Verify a mandatory protected A name returns `0.0.0.0`.
+10. Verify a permitted name resolves through upstream DNS.
+11. Verify the Firewall target is blocked through the native selective packet-effect path.
+12. Keep the resident active long enough to observe reconciliation.
+13. Stop normally.
+14. Confirm the Firewall update worker drains/releases its SceNet lease first, then DNS drains/releases its lease, all before Firewall restoration.
+15. Exercise `no_internet`; if the route-isolation fallback is selected, confirm the log reports the route-fallback DNS supervisor and that DNS drains before route restoration.
+16. Cold start and verify normal network state is restored before relaunch.
+17. Relaunch the same candidate and verify no stale ownership failure.
 
 ## Shutdown warning
 
