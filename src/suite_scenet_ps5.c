@@ -123,7 +123,12 @@ suite_scenet_result suite_scenet_ps5_client_acquire(
         return SUITE_SCENET_BAD_STATE;
 
     rc = suite_net_acquire(&g_net.owner);
-    if (rc != SUITE_NET_ALREADY_ACTIVE && rc != SUITE_NET_OK)
+    /*
+     * The suite base lease is already active. A client must therefore never
+     * be the operation that initializes SceNet. SUITE_NET_OK here would mean
+     * the owner's lease state diverged from g_net.base_lease/opened.
+     */
+    if (rc != SUITE_NET_ALREADY_ACTIVE)
         return SUITE_SCENET_BAD_STATE;
 
     g_net.client_leases[client]++;
@@ -140,7 +145,12 @@ suite_scenet_result suite_scenet_ps5_client_release(
         return SUITE_SCENET_BAD_STATE;
 
     rc = suite_net_release(&g_net.owner);
-    if (rc != SUITE_NET_DEFERRED && rc != SUITE_NET_OK)
+    /*
+     * The base lease must still exist, so releasing a client is never allowed
+     * to perform the final sceNetTerm. SUITE_NET_OK would prove ownership
+     * accounting is inconsistent; fail closed and keep the client marker.
+     */
+    if (rc != SUITE_NET_DEFERRED)
         return SUITE_SCENET_BAD_STATE;
 
     g_net.client_leases[client]--;
