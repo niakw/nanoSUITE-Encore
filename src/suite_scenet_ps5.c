@@ -56,10 +56,10 @@ static int owner_term(void *opaque) {
     return 0;
 }
 
-static uint32_t client_total(void) {
-    uint32_t total = 0;
+static uint64_t client_total(void) {
+    uint64_t total = 0;
     for (unsigned i = 0; i < SUITE_SCENET_CLIENT_COUNT; ++i)
-        total += g_net.client_leases[i];
+        total += (uint64_t)g_net.client_leases[i];
     return total;
 }
 
@@ -274,7 +274,8 @@ suite_scenet_result suite_scenet_ps5_close(int *term_raw_out) {
 }
 
 uint32_t suite_scenet_ps5_active_clients(void) {
-    return client_total();
+    uint64_t total = client_total();
+    return total > UINT32_MAX ? UINT32_MAX : (uint32_t)total;
 }
 
 const char *suite_scenet_result_name(suite_scenet_result result) {
