@@ -1,0 +1,187 @@
+#include "suite_scenet_ps5.h"
+#include "suite_net_owner.h"
+
+#include <dlfcn.h>
+#include <stddef.h>
+#include <string.h>
+
+typedef int (*suite_scenet_init_fn)(void);
+typedef int (*suite_scenet_term_fn)(void);
+
+typedef struct {
+    void *module;
+    suite_scenet_init_fn init;
+    suite_scenet_term_fn term;
+    suite_net_owner owner;
+
+    int init_raw;
+    int term_raw;
+
+    uint32_t client_leases[SUITE_SCENET_CLIENT_COUNT];
+
+    int term_expected_known;
+    int32_t term_expected_raw;
+
+    int opened;
+    int base_lease;
+} suite_scenet_global;
+
+static suite_scenet_global g_net;
+
+static int owner_init(void *opaque) {
+    suite_scenet_global *g = opaque;
+    if (!g || !g->init) return -1;
+
+    g->init_raw = g->init();
+    return g->init_raw < 0 ? -1 : 0;
+}
+
+static int owner_term(void *opaque) {
+    suite_scenet_global *g = opaque;
+    if (!g || !g->term) return -1;
+
+    g->term_raw = g->term();
+    if (g->term_raw < 0) return -1;
+    if (g->term_expected_known &&
+        g->term_raw != g->term_expected_raw)
+        return -1;
+    return 0;
+}
+
+static uint32_t client_total(void) {
+    uint32_t total = 0;
+    for (unsigned i = 0; i < SUITE_SCENET_CLIENT_COUNT; ++i)
+        total += g_net.client_leases[i];
+    return total;
+}
+
+suite_scenet_result suite_scenet_ps5_open(void) {
+    suite_net_result rc;
+
+    if (g_net.opened) return SUITE_SCENET_BAD_STATE;
+    memset(&g_net, 0, sizeof(g_net));
+
+    g_net.module = dlopen("libSceNet.sprx", RTLD_LAZY | RTLD_LOCAL);
+    if (!g_net.module) return SUITE_SCENET_UNAVAILABLE;
+
+    g_net.init = (suite_scenet_init_fn)dlsym(g_net.module, "sceNetInit");
+    g_net.term = (suite_scenet_term_fn)dlsym(g_net.module, "sceNetTerm");
+    if (!g_net.init || !g_net.term) {
+        dlclose(g_net.module);
+        memset(&g_net, 0, sizeof(g_net));
+        return SUITE_SCENET_UNAVAILABLE;
+    }
+
+    suite_net_owner_init(&g_net.owner, owner_init, owner_term, &g_net);
+    rc = suite_net_acquire(&g_net.owner);
+    if (rc != SUITE_NET_OK) {
+        dlclose(g_net.module);
+        memset(&g_net, 0, sizeof(g_net));
+        return SUITE_SCENET_UNAVAILABLE;
+    }
+
+    g_net.base_lease = 1;
+    g_net.opened = 1;
+    return SUITE_SCENET_OK;
+}
+
+suite_scenet_result suite_scenet_ps5_client_acquire(
+    suite_scenet_client client) {
+    suite_net_result rc;
+
+    if (!g_net.opened || !g_net.base_lease ||
+        client < 0 || client >= SUITE_SCENET_CLIENT_COUNT)
+        return SUITE_SCENET_BAD_STATE;
+
+    if (g_net.client_leases[client] == UINT32_MAX)
+        return SUITE_SCENET_BAD_STATE;
+
+    rc = suite_net_acquire(&g_net.owner);
+    if (rc != SUITE_NET_ALREADY_ACTIVE && rc != SUITE_NET_OK)
+        return SUITE_SCENET_BAD_STATE;
+
+    g_net.client_leases[client]++;
+    return SUITE_SCENET_OK;
+}
+
+suite_scenet_result suite_scenet_ps5_client_release(
+    suite_scenet_client client) {
+    suite_net_result rc;
+
+    if (!g_net.opened ||
+        client < 0 || client >= SUITE_SCENET_CLIENT_COUNT ||
+        g_net.client_leases[client] == 0)
+        return SUITE_SCENET_BAD_STATE;
+
+    rc = suite_net_release(&g_net.owner);
+    if (rc != SUITE_NET_DEFERRED && rc != SUITE_NET_OK)
+        return SUITE_SCENET_BAD_STATE;
+
+    g_net.client_leases[client]--;
+    return SUITE_SCENET_OK;
+}
+
+int suite_scenet_ps5_init_raw(int *raw_out) {
+    if (!g_net.opened || !raw_out) return -1;
+    *raw_out = g_net.init_raw;
+    return 0;
+}
+
+suite_scenet_result suite_scenet_ps5_require_term_raw(
+    int32_t expected_raw) {
+    if (!g_net.opened) return SUITE_SCENET_BAD_STATE;
+
+    if (g_net.term_expected_known &&
+        g_net.term_expected_raw != expected_raw)
+        return SUITE_SCENET_BAD_STATE;
+
+    g_net.term_expected_known = 1;
+    g_net.term_expected_raw = expected_raw;
+    return SUITE_SCENET_OK;
+}
+
+suite_scenet_result suite_scenet_ps5_close(int *term_raw_out) {
+    suite_net_result rc;
+
+    if (term_raw_out) *term_raw_out = 0;
+    if (!g_net.opened || !g_net.base_lease)
+        return SUITE_SCENET_BAD_STATE;
+
+    /*
+     * Do not release the base lease while a backend retained its lease after
+     * refusing an unsafe close. This preserves the exact in-process native
+     * recovery context just like the standalone Firewall.
+     */
+    if (client_total() != 0)
+        return SUITE_SCENET_DEFERRED;
+
+    rc = suite_net_release(&g_net.owner);
+    if (rc == SUITE_NET_TERM_FAILED) {
+        if (term_raw_out) *term_raw_out = g_net.term_raw;
+        return SUITE_SCENET_TERM_FAILED;
+    }
+    if (rc != SUITE_NET_OK)
+        return SUITE_SCENET_BAD_STATE;
+
+    g_net.base_lease = 0;
+    if (term_raw_out) *term_raw_out = g_net.term_raw;
+
+    if (g_net.module) dlclose(g_net.module);
+    memset(&g_net, 0, sizeof(g_net));
+    return SUITE_SCENET_OK;
+}
+
+uint32_t suite_scenet_ps5_active_clients(void) {
+    return client_total();
+}
+
+const char *suite_scenet_result_name(suite_scenet_result result) {
+    switch (result) {
+    case SUITE_SCENET_OK: return "OK";
+    case SUITE_SCENET_DEFERRED: return "DEFERRED";
+    case SUITE_SCENET_UNAVAILABLE: return "UNAVAILABLE";
+    case SUITE_SCENET_BAD_STATE: return "BAD_STATE";
+    case SUITE_SCENET_TERM_FAILED: return "TERM_FAILED";
+    default: return "UNKNOWN";
+    }
+}
