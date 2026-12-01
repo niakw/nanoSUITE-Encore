@@ -20,7 +20,17 @@ class InstallTreeAuditTests(unittest.TestCase):
         payload.parent.mkdir(parents=True)
         firewall.mkdir(parents=True)
 
-        payload.write_bytes(b"ELF" + b"\0" * 8192)
+        payload.write_bytes(
+            b"ELF\0"
+            b"[nanosuite] build-commit=%s firewall-base=%s startup-path=COMMON\0"
+            + (b"1" * 40) + b"\0"
+            + (b"3" * 40) + b"\0"
+            + b"/data/nanosuite/nanodns4096.ini\0"
+            + b"/data/nanosuite/status.bin\0"
+            + b"/data/nanosuite/nanosuite.log\0"
+            + b"/data/nanosuite/nanosuite.lock\0"
+            + b"\0" * 8192
+        )
 
         (suite / "nanosuite.ini").write_text(
             "[suite]\n"
@@ -148,6 +158,28 @@ class InstallTreeAuditTests(unittest.TestCase):
             result = self.run_audit(tree)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("bearssl_sha", result.stdout)
+
+    def test_manifest_sha_cannot_claim_a_different_final_elf(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tree = self.make_tree(Path(td))
+            payload = tree / "data/pldmgr/payloads/local/nanosuite/nanosuite.elf"
+            payload.write_bytes(
+                payload.read_bytes().replace(b"1" * 40, b"8" * 40, 1)
+            )
+            result = self.run_audit(tree, "1" * 40)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("does not embed the expected nanoSUITE", result.stdout)
+
+    def test_firewall_manifest_sha_must_be_embedded_in_final_elf(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tree = self.make_tree(Path(td))
+            payload = tree / "data/pldmgr/payloads/local/nanosuite/nanosuite.elf"
+            payload.write_bytes(
+                payload.read_bytes().replace(b"3" * 40, b"7" * 40, 1)
+            )
+            result = self.run_audit(tree)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("does not embed the manifest Firewall", result.stdout)
 
 
 if __name__ == "__main__":
