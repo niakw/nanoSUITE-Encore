@@ -506,7 +506,7 @@ def patch_runtime_main(firewall: Path) -> None:
         "        int updater_dns_ready=!suite_dns_enabled;\n"
         "        if(suite_dns_enabled){\n"
         "            updater_dns_ready=suite_dns_last>=0&&\n"
-        "                suite_dns_bridge_status(&suite_dns.bridge,&updater_dns_status)==0&&\n"
+        "                suite_dns_supervisor_status(&suite_dns,&updater_dns_status)==0&&\n"
         "                updater_dns_status.worker_alive&&updater_dns_status.ipv4_listener_active;\n"
         "            if(!updater_dns_ready)\n"
         "                nf_log_puts(\"[nanosuite] github-update=SKIPPED reason=INTEGRATED_DNS_LISTENER_UNAVAILABLE firewall=UNCHANGED\");\n"
@@ -1427,7 +1427,7 @@ def main() -> None:
     )[0]
     dns_start_at = packet_function.index("suite_dns_supervisor_start(&suite_dns)")
     updater_dns_probe_at = packet_function.index(
-        "suite_dns_bridge_status(&suite_dns.bridge,&updater_dns_status)"
+        "suite_dns_supervisor_status(&suite_dns,&updater_dns_status)"
     )
     updater_lease_at = packet_function.index(
         "suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_FIREWALL_UPDATE)"
