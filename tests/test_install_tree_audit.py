@@ -1,0 +1,127 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+AUDIT = ROOT / "tools" / "audit_install_tree.py"
+
+
+class InstallTreeAuditTests(unittest.TestCase):
+    def make_tree(self, root: Path) -> Path:
+        tree = root / "install-tree"
+        payload = tree / "data/pldmgr/payloads/local/nanosuite/nanosuite.elf"
+        suite = tree / "data/nanosuite"
+        firewall = suite / "firewall"
+
+        payload.parent.mkdir(parents=True)
+        firewall.mkdir(parents=True)
+
+        payload.write_bytes(b"ELF" + b"\0" * 8192)
+
+        (suite / "nanosuite.ini").write_text(
+            "[suite]\n"
+            "mode=strict\n"
+            "[firewall]\n"
+            "mode=allow_internet_except\n"
+            "reconcile_ms=250\n"
+            "debug=0\n"
+            "[dns]\n"
+            "enabled=1\n"
+            "profile=/data/nanosuite/nanodns4096.ini\n",
+            encoding="utf-8",
+        )
+        (suite / "nanodns4096.ini").write_text(
+            "# Installed path: /data/nanosuite/nanodns4096.ini\n"
+            "[general]\n"
+            "log=/data/nanosuite/nanosuite.log\n"
+            "bind=127.0.0.1\n"
+            "[upstream]\n"
+            "server=76.76.2.0\n",
+            encoding="utf-8",
+        )
+
+        manifest = {
+            "schema": 2,
+            "suite_source_sha": "1" * 40,
+            "firewall_validated_release_sha": "2" * 40,
+            "firewall_integration_source_sha": "3" * 40,
+            "dns_validated_release_sha": "4" * 40,
+            "dns_integration_source_sha": "5" * 40,
+            "ps5_sdk_sha": "6" * 40,
+            "integration": "single-elf-shared-scenet-dns-worker-suite-status-v2",
+            "runtime_root": "/data/nanosuite",
+            "public_status": "/data/nanosuite/status.bin",
+            "primary_log": "/data/nanosuite/nanosuite.log",
+            "singleton_lock": "/data/nanosuite/nanosuite.lock",
+        }
+        (suite / "build-manifest.json").write_text(
+            json.dumps(manifest), encoding="utf-8"
+        )
+
+        for name in (
+            "nanofirewall.ini",
+            "allowlist.ini",
+            "denylist.ini",
+            "allow-ip.db",
+            "deny-ip.db",
+        ):
+            (firewall / name).write_text("x\n", encoding="utf-8")
+
+        return tree
+
+    def run_audit(self, tree: Path) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [
+                sys.executable,
+                str(AUDIT),
+                "--tree",
+                str(tree),
+                "--repo-root",
+                str(ROOT),
+            ],
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+
+    def test_valid_integrated_tree_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tree = self.make_tree(Path(td))
+            result = self.run_audit(tree)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertIn("nanoSUITE offline audit: OK", result.stdout)
+
+    def test_standalone_dns_path_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tree = self.make_tree(Path(td))
+            profile = tree / "data/nanosuite/nanodns4096.ini"
+            text = profile.read_text(encoding="utf-8")
+            profile.write_text(
+                text.replace(
+                    "log=/data/nanosuite/nanosuite.log",
+                    "log=/data/nanodns/nanodns.log",
+                ),
+                encoding="utf-8",
+            )
+            result = self.run_audit(tree)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("/data/nanodns/", result.stdout)
+
+    def test_second_payload_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tree = self.make_tree(Path(td))
+            extra = tree / "data/pldmgr/payloads/local/nanodns/nanodns.elf"
+            extra.parent.mkdir(parents=True)
+            extra.write_bytes(b"ELF" + b"\0" * 8192)
+            result = self.run_audit(tree)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("standalone component path leaked", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
