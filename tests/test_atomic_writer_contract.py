@@ -43,20 +43,35 @@ class AtomicWriterContract(unittest.TestCase):
         self.assertIn("renameat(", STATUS)
 
     def test_atomic_writers_verify_temp_identity_before_write(self):
-        for source in (CONFIG, STATUS):
+        config_writer = CONFIG.split(
+            "suite_config_result suite_config_write_firewall_projection(", 1
+        )[1].split("const char *suite_config_result_name(", 1)[0]
+        status_writer = STATUS.split(
+            "int suite_status_ps5_publish(", 1
+        )[1].split("int suite_status_ps5_remove(", 1)[0]
+        for source in (config_writer, status_writer):
             self.assertIn("fstat(fd,&st)!=0", source)
             self.assertIn("!S_ISREG(st.st_mode)", source)
             self.assertIn("st.st_nlink!=1", source)
-        self.assertLess(CONFIG.index("fstat(fd,&st)!=0"), CONFIG.index("write_all(fd,rendered"))
-        self.assertLess(STATUS.index("fstat(fd,&st)!=0"), STATUS.index("write_all(fd,wire"))
+        self.assertLess(
+            config_writer.index("fstat(fd,&st)!=0"),
+            config_writer.index("write_all(fd,rendered"),
+        )
+        self.assertLess(
+            status_writer.index("fstat(fd,&st)!=0"),
+            status_writer.index("write_all(fd,wire"),
+        )
 
     def test_projection_writer_verifies_directory_identity(self):
-        open_at = CONFIG.index("dfd=open(directory,O_RDONLY|O_DIRECTORY|O_NOFOLLOW)")
-        fstat_at = CONFIG.index("fstat(dfd,&st)!=0", open_at)
-        temp_at = CONFIG.index("openat(dfd,tmpname", fstat_at)
+        writer = CONFIG.split(
+            "suite_config_result suite_config_write_firewall_projection(", 1
+        )[1].split("const char *suite_config_result_name(", 1)[0]
+        open_at = writer.index("dfd=open(directory,O_RDONLY|O_DIRECTORY|O_NOFOLLOW)")
+        fstat_at = writer.index("fstat(dfd,&st)!=0", open_at)
+        temp_at = writer.index("openat(dfd,tmpname", fstat_at)
         self.assertLess(open_at, fstat_at)
         self.assertLess(fstat_at, temp_at)
-        self.assertIn("!S_ISDIR(st.st_mode)", CONFIG[fstat_at:temp_at])
+        self.assertIn("!S_ISDIR(st.st_mode)", writer[fstat_at:temp_at])
 
 
 if __name__ == "__main__":
