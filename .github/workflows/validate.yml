@@ -228,7 +228,7 @@ jobs:
 
           updater_client = "SUITE_SCENET_CLIENT_FIREWALL_UPDATE"
           updater_dns_probe = packet.index(
-              "suite_dns_bridge_status(&suite_dns.bridge,&updater_dns_status)"
+              "suite_dns_supervisor_status(&suite_dns,&updater_dns_status)"
           )
           updater_acquire = packet.index(
               f"suite_scenet_ps5_client_acquire({updater_client})"
