@@ -11,14 +11,15 @@
 - [x] DNS -> firewall -> shared-network shutdown contract;
 - [x] host lifecycle tests;
 - [x] unified config sketch;
-- [ ] component source import tooling.
+- [x] component source import tooling.
 
 ## Phase 2 — DNS extraction
 
-- [ ] split nanoDNS process lifecycle from DNS policy/runtime;
+- [x] extract mandatory DNS policy into a generated reusable module;
+- [ ] split remaining nanoDNS process lifecycle from DNS listener/runtime;
 - [ ] create `dns_engine` API;
 - [ ] remove independent SceNet init/term from the engine;
-- [ ] preserve mandatory 1719-mask policy parity;
+- [x] preserve mandatory 1719-mask policy parity;
 - [ ] preserve preferred `nanodns4096.ini` semantics;
 - [ ] host-test wire/parser/upstream behavior through the new API.
 
