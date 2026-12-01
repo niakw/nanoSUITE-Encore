@@ -48,14 +48,15 @@ jobs:
           grep -Fq 'runtime-conflict legacy-resident=' .transform-firewall/src/runtime_main.c
           grep -Fq 'route-firewall=RETAIN_FAIL_CLOSED' .transform-firewall/src/runtime_main.c
           grep -Fq 'route-fallback legacy conflict: retaining route isolation and Sony SceNet lease' .transform-firewall/src/runtime_main.c
-          grep -Fq 'suite_ps5_verify_network_privileges(&suite_observed_authid)' .transform-firewall/src/runtime_main.c
-          grep -Fq 'mutation=NONE' .transform-firewall/src/runtime_main.c
-          grep -Fq 'AUTHID_NOT_PREPROVISIONED' .transform-firewall/src/runtime_main.c
-          grep -Fq 'retry=RESTART_ONLY' .transform-firewall/src/runtime_main.c
-          ! grep -Fq 'AUTHID_PREP_FAILED' .transform-firewall/src/runtime_main.c
-          grep -Fq 'NOT_ACQUIRED_AUTHID' .transform-firewall/src/runtime_main.c
+          grep -Fq 'suite_ps5_inspect_authid(&suite_observed_authid)' .transform-firewall/src/runtime_main.c
+          grep -Fq 'mutation=NONE admission=LISTENER_CAPABILITY' .transform-firewall/src/runtime_main.c
+          grep -Fq 'dns-admission=%s' .transform-firewall/src/runtime_main.c
+          grep -Fq 'admission=LISTENER_CAPABILITY firewall=ROUTE_ISOLATION_V1' .transform-firewall/src/runtime_main.c
           grep -Fq 'kernel_get_ucred_authid' .transform-firewall/src/nanosuite/suite_privilege_ps5.c
+          grep -Fq 'result is not DNS admission authority' .transform-firewall/src/nanosuite/suite_privilege_ps5.h
           ! grep -R -F 'kernel_set_ucred_authid' .transform-firewall/src/nanosuite
+          ! grep -Eq 'AUTHID_PREP_FAILED|AUTHID_NOT_PREPROVISIONED|NOT_ACQUIRED_AUTHID|MISMATCH_DNS_WILL_DEGRADE|UNPROVEN_DNS_WILL_DEGRADE' .transform-firewall/src/runtime_main.c
+          ! grep -Eq 'g_suite_dns_privileged|suite_dns_privileged' .transform-firewall/src/runtime_main.c
           grep -Fq '/data/nanofirewall/nanofirewall.lock' .transform-firewall/src/nanosuite/suite_legacy_guard.h
           grep -Fq '/data/nanodns/resident.lock' .transform-firewall/src/nanosuite/suite_legacy_guard.h
           grep -Fq 'fcntl(fd, F_GETLK, &probe)' .transform-firewall/src/nanosuite/suite_legacy_guard.c
@@ -92,7 +93,7 @@ jobs:
           legacy_guard = main.index("suite_legacy_residents_probe(&legacy_path)")
           log_open = main.index("nf_log_open(")
           privilege = main.index(
-              "suite_ps5_verify_network_privileges(&suite_observed_authid)"
+              "suite_ps5_inspect_authid(&suite_observed_authid)"
           )
           scenet_open = main.index("suite_scenet_ps5_open()")
           if not (
