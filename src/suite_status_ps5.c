@@ -29,6 +29,22 @@ static int write_all(int fd,const uint8_t *data,size_t length) {
     return 0;
 }
 
+static int sync_directory_if_supported(int fd) {
+    int saved;
+
+    if (fsync(fd) == 0) return 0;
+    saved = errno;
+    if (saved == EINVAL) return 0;
+#ifdef ENOTSUP
+    if (saved == ENOTSUP) return 0;
+#endif
+#ifdef EOPNOTSUPP
+    if (saved == EOPNOTSUPP) return 0;
+#endif
+    errno = saved;
+    return -1;
+}
+
 static int open_directory(const suite_status_ps5_context *ctx) {
     int fd;
     struct stat st;
@@ -104,7 +120,7 @@ int suite_status_ps5_publish(
     fd=-1;
 
     if(renameat(dfd,temp,dfd,ctx->filename)!=0)goto done;
-    if(fsync(dfd)!=0)goto done;
+    if(sync_directory_if_supported(dfd)!=0)goto done;
     rc=0;
 
 done:
@@ -125,7 +141,7 @@ int suite_status_ps5_remove(const suite_status_ps5_context *ctx) {
 
     if(unlinkat(dfd,ctx->filename,0)!=0&&errno!=ENOENT)
         rc=-1;
-    if(rc==0&&fsync(dfd)!=0)
+    if(rc==0&&sync_directory_if_supported(dfd)!=0)
         rc=-1;
     if(close(dfd)!=0&&rc==0)
         rc=-1;
