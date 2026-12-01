@@ -128,7 +128,7 @@ Firewall HTTPS updater stop/join
   -> one final sceNetTerm
 ```
 
-If the Firewall HTTPS updater is still blocked in native resolver/network code, its lease is retained and DNS is deliberately left alive until the terminal process exit; nanoSUITE never terminates shared SceNet underneath that thread. After a clean updater join, if DNS worker teardown or its SceNet lease release is not proven, nanoSUITE **does not proceed with normal Firewall restoration or SceNet termination**. This applies to both the packet runtime and the `no_internet` route-isolation fallback. The fail-closed network state and any unresolved SceNet ownership are intentionally retained for process-exit/recovery instead of being silently reopened.
+If the Firewall HTTPS updater is still blocked in native resolver/network code, its lease is retained and DNS is deliberately left alive until the terminal process exit; nanoSUITE never terminates shared SceNet underneath that thread. After a clean updater join, if DNS worker teardown or its SceNet lease release is not proven, nanoSUITE **does not proceed with normal Firewall restoration or SceNet termination**. This applies to both the packet runtime and the `no_internet` route-isolation fallback. On `no_internet`, a failed route restore also returns before closing the Sony adapter, preserving its SceNet lease and native recovery context. The fail-closed network state and any unresolved SceNet ownership are intentionally retained for process-exit/recovery instead of being silently reopened.
 
 ## Filesystem layout
 
