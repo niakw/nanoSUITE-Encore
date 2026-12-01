@@ -21,7 +21,12 @@ class DirectorySyncContractTests(unittest.TestCase):
         status = (ROOT / "src/suite_status_ps5.c").read_text(encoding="utf-8")
         config = (ROOT / "src/suite_config.c").read_text(encoding="utf-8")
         self.assertIn("write_all(fd,wire,sizeof(wire))!=0||fsync(fd)!=0", status)
-        self.assertIn("write_all(fd,rendered,length)!=0||fsync(fd)!=0", config)
+        self.assertIn(
+            "if(length&&fwrite(data,1,length,stream)!=length)return -1;",
+            config,
+        )
+        self.assertIn("if(fflush(stream)!=0)return -1;", config)
+        self.assertIn("if(fsync(fileno(stream))!=0)return -1;", config)
 
 
 if __name__ == "__main__":
