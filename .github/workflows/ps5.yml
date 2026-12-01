@@ -72,6 +72,11 @@ jobs:
           strings nanosuite.elf | grep -Fq '/data/nanosuite/nanodns4096.ini'
           strings nanosuite.elf | grep -Fq '/data/nanosuite/firewall'
           strings nanosuite.elf | grep -Fq 'process-label=nanosuite'
+          strings nanosuite.elf | grep -Fq '/data/nanosuite/status.bin'
+          strings nanosuite.elf | grep -Fq '/data/nanosuite/nanosuite.log'
+          strings nanosuite.elf | grep -Fq '/data/nanosuite/nanosuite.lock'
+          ! strings nanosuite.elf | grep -Fq '/data/nanosuite/firewall/nanofirewall.log'
+          grep -Fq '#define NF_PS5_LOCK_PATH "/data/nanosuite/nanosuite.lock"' src/ps5_runtime_io.h
 
       - name: Build integrated installation tree
         run: |
@@ -96,6 +101,12 @@ jobs:
           cp policy/nanodns4096.ini install-tree/data/nanosuite/nanodns4096.ini
           cp nanosuite.ini.example install-tree/data/nanosuite/nanosuite.ini
           cp firewall/nanosuite-build-manifest.json install-tree/data/nanosuite/build-manifest.json
+
+          grep -Fq '"schema": 2' install-tree/data/nanosuite/build-manifest.json
+          grep -Fq '"public_status": "/data/nanosuite/status.bin"' install-tree/data/nanosuite/build-manifest.json
+          grep -Fq '"primary_log": "/data/nanosuite/nanosuite.log"' install-tree/data/nanosuite/build-manifest.json
+          grep -Fq '"singleton_lock": "/data/nanosuite/nanosuite.lock"' install-tree/data/nanosuite/build-manifest.json
+          grep -Fq '"dns_integration_source_sha": "697e8f7c362954353ea2275dd1bde907c54d19c7"' install-tree/data/nanosuite/build-manifest.json
 
           test -s install-tree/data/pldmgr/payloads/local/nanosuite/nanosuite.elf
           test -s install-tree/data/nanosuite/nanodns4096.ini
