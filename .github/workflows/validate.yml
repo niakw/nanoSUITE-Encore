@@ -227,6 +227,9 @@ jobs:
               raise SystemExit("DNS teardown failures do not latch compromise")
 
           updater_client = "SUITE_SCENET_CLIENT_FIREWALL_UPDATE"
+          updater_dns_probe = packet.index(
+              "suite_dns_bridge_status(&suite_dns.bridge,&updater_dns_status)"
+          )
           updater_acquire = packet.index(
               f"suite_scenet_ps5_client_acquire({updater_client})"
           )
@@ -234,8 +237,21 @@ jobs:
               "pthread_create(&update.thread,NULL,update_worker,&update)",
               updater_acquire,
           )
-          if updater_acquire >= updater_create:
-              raise SystemExit("Firewall updater starts before owning shared SceNet")
+          if not (
+              dns_start_call < updater_dns_probe < updater_acquire < updater_create
+          ):
+              raise SystemExit(
+                  "Firewall updater does not prove DNS listener readiness before thread start"
+              )
+          for required in (
+              "updater_dns_status.worker_alive",
+              "updater_dns_status.ipv4_listener_active",
+              "github-update=SKIPPED reason=INTEGRATED_DNS_LISTENER_UNAVAILABLE",
+          ):
+              if required not in packet:
+                  raise SystemExit(
+                      f"Firewall updater DNS readiness contract missing: {required}"
+                  )
           updater_refusal = packet.index("updater-scenet-lease=REFUSED")
           updater_refusal_end = packet.index(
               "github-update=unavailable-local-retained", updater_refusal
