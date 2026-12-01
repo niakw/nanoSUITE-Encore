@@ -114,17 +114,33 @@ int suite_dns_bridge_tick(suite_dns_bridge *bridge) {
     /*
      * A lost listener is retried by the worker itself. If the worker actually
      * exited, reap it cleanly and rebuild the DNS component on the next retry.
+     *
+     * A loaded compiled-policy fallback is intentionally different: it keeps
+     * mandatory protection active, but cannot be VERIFIED because the
+     * configured profile was not honored. Retry the full prepare/start cycle
+     * every DNS_RETRY_MS so a repaired/replaced profile is picked up.
      */
-    if (suite_dns_engine_get_status(bridge->engine, &status) == 0 &&
-        !status.worker_alive) {
-        rc = bridge->ops.stop(bridge->ops.ctx);
-        if (rc != SUITE_COMPONENT_OK) {
-            bridge->compromised = 1;
-            return -1;
+    if (suite_dns_engine_get_status(bridge->engine, &status) == 0) {
+        if (!status.worker_alive) {
+            rc = bridge->ops.stop(bridge->ops.ctx);
+            if (rc != SUITE_COMPONENT_OK) {
+                bridge->compromised = 1;
+                return -1;
+            }
+            bridge->started = 0;
+            bridge->prepared = 0;
+            bridge->next_retry_ms = now + DNS_RETRY_MS;
+        } else if (status.config_fallback && now >= bridge->next_retry_ms) {
+            rc = bridge->ops.stop(bridge->ops.ctx);
+            if (rc != SUITE_COMPONENT_OK) {
+                bridge->compromised = 1;
+                return -1;
+            }
+            bridge->started = 0;
+            bridge->prepared = 0;
+            bridge->next_retry_ms = now;
+            return suite_dns_bridge_start(bridge);
         }
-        bridge->started = 0;
-        bridge->prepared = 0;
-        bridge->next_retry_ms = now + DNS_RETRY_MS;
     }
 
     return 1;
