@@ -130,6 +130,31 @@ jobs:
                   "startup ownership/status gates do not precede shared SceNet"
               )
 
+          term_failed_gate = main.index(
+              "if(net_rc==SUITE_SCENET_TERM_FAILED)"
+          )
+          term_failed_exit = main.index("_exit(20)", term_failed_gate)
+          term_failed_unlock = main.index(
+              "nf_ps5_lock_release(&lock_fd)", term_failed_gate
+          )
+          if not (term_failed_gate < term_failed_exit < term_failed_unlock):
+              raise SystemExit(
+                  "ambiguous SceNet startup cleanup releases singleton too early"
+              )
+          terminal_gate = main.index(
+              "if(exit_code==16||exit_code==NF_EXIT_SUITE_DNS_STALLED"
+          )
+          terminal_exit = main.index("_exit(exit_code)", terminal_gate)
+          final_unlock = main.rindex("nf_ps5_lock_release(&lock_fd)")
+          if terminal_exit >= final_unlock:
+              raise SystemExit(
+                  "terminal fail-closed exit releases singleton before process death"
+              )
+          if "singleton-lock=RETAINED_UNTIL_PROCESS_DEATH" not in main[
+              terminal_gate:terminal_exit
+          ]:
+              raise SystemExit("terminal singleton-retention diagnostic missing")
+
           packet = runtime.split("static int run_packet_runtime(", 1)[1].split(
               "static int run_observe_runtime", 1
           )[0]
