@@ -577,6 +577,26 @@ def main() -> None:
     ):
         fail("DNS teardown must precede selective route restoration")
 
+    direct_calls = {
+        "src/route_containment_ps5.c": ("c->net_init()", "c->net_term()"),
+        "src/native_selective_route_ps5.c": ("s->net_init()", "s->net_term()"),
+        "src/sce_net_dump_ps5.c": ("g_dump.net_init()", "g_dump.net_term()"),
+        "src/sony_adapter.c": ("a->net_init()", "a->net_term()"),
+    }
+    for relative, forbidden_calls in direct_calls.items():
+        generated = (firewall / relative).read_text(encoding="utf-8")
+        for forbidden in forbidden_calls:
+            if forbidden in generated:
+                fail(f"{relative}: direct SceNet lifecycle call remains: {forbidden}")
+
+    shared = (firewall / "src" / "nanosuite" / "suite_scenet_ps5.c").read_text(
+        encoding="utf-8"
+    )
+    if shared.count('dlsym(g_net.module, "sceNetInit")') != 1:
+        fail("shared SceNet owner must resolve sceNetInit exactly once")
+    if shared.count('dlsym(g_net.module, "sceNetTerm")') != 1:
+        fail("shared SceNet owner must resolve sceNetTerm exactly once")
+
     engine = (firewall / "src" / "nanosuite" / "dns_engine.c").read_text(
         encoding="utf-8"
     )
