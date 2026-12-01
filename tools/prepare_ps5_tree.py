@@ -34,6 +34,8 @@ SUITE_FILES = [
     "suite_net_owner.c",
     "suite_scenet_ps5.h",
     "suite_scenet_ps5.c",
+    "suite_config.h",
+    "suite_config.c",
 ]
 
 SUITE_C_SOURCES = [
@@ -47,6 +49,7 @@ SUITE_C_SOURCES = [
     "src/nanosuite/suite_privilege_ps5.c",
     "src/nanosuite/suite_net_owner.c",
     "src/nanosuite/suite_scenet_ps5.c",
+    "src/nanosuite/suite_config.c",
 ]
 
 
@@ -140,7 +143,8 @@ def patch_runtime_main(firewall: Path) -> None:
         '#include "selective_probe_errno.h"\n'
         '#include "nanosuite/suite_dns_bridge.h"\n'
         '#include "nanosuite/suite_privilege_ps5.h"\n'
-        '#include "nanosuite/suite_scenet_ps5.h"\n',
+        '#include "nanosuite/suite_scenet_ps5.h"\n'
+        '#include "nanosuite/suite_config.h"\n',
         "suite includes",
     )
 
@@ -159,7 +163,9 @@ def patch_runtime_main(firewall: Path) -> None:
         "static atomic_int worker_stop = ATOMIC_VAR_INIT(0);\n",
         "static atomic_int worker_stop = ATOMIC_VAR_INIT(0);\n"
         "static int g_suite_dns_privileged = 0;\n"
-        "static int g_suite_scenet_opened = 0;\n",
+        "static int g_suite_scenet_opened = 0;\n"
+        "static suite_config g_suite_config;\n"
+        "static int g_suite_config_loaded = 0;\n",
         "suite global state",
     )
 
