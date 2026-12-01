@@ -106,9 +106,53 @@ static void test_atomic_file_publication(void) {
     assert(rmdir(dir)==0);
 }
 
+static int fake_pid_alive(void *ctx,uint32_t pid) {
+    uint32_t expected=*(uint32_t *)ctx;
+    return pid==expected?1:0;
+}
+
+static void test_runtime_validation(void) {
+    suite_status_record in=verified_record(),out;
+    uint8_t wire[SUITE_STATUS_WIRE_SIZE];
+    uint32_t expected_pid=in.writer_pid;
+
+    assert(suite_status_encode(&in,wire)==SUITE_STATUS_OK);
+    assert(suite_status_validate(
+        wire,sizeof(wire),in.boot_sec,in.boot_usec,
+        in.monotonic_ms+100,500,0,
+        fake_pid_alive,&expected_pid,&out)==SUITE_STATUS_OK);
+
+    assert(suite_status_validate(
+        wire,sizeof(wire),in.boot_sec+1,in.boot_usec,
+        in.monotonic_ms+100,500,0,
+        fake_pid_alive,&expected_pid,NULL)==SUITE_STATUS_WRONG_BOOT);
+
+    assert(suite_status_validate(
+        wire,sizeof(wire),in.boot_sec,in.boot_usec,
+        in.monotonic_ms-1,500,0,
+        fake_pid_alive,&expected_pid,NULL)==SUITE_STATUS_TIME_WENT_BACKWARDS);
+
+    assert(suite_status_validate(
+        wire,sizeof(wire),in.boot_sec,in.boot_usec,
+        in.monotonic_ms+1000,500,0,
+        fake_pid_alive,&expected_pid,NULL)==SUITE_STATUS_STALE);
+
+    assert(suite_status_validate(
+        wire,sizeof(wire),in.boot_sec,in.boot_usec,
+        in.monotonic_ms+100,500,in.sequence,
+        fake_pid_alive,&expected_pid,NULL)==SUITE_STATUS_REPLAYED_SEQUENCE);
+
+    expected_pid++;
+    assert(suite_status_validate(
+        wire,sizeof(wire),in.boot_sec,in.boot_usec,
+        in.monotonic_ms+100,500,0,
+        fake_pid_alive,&expected_pid,NULL)==SUITE_STATUS_DEAD_WRITER);
+}
+
 int main(void) {
     test_wire_roundtrip();
     test_semantic_guards();
+    test_runtime_validation();
     test_atomic_file_publication();
     puts("suite status tests: OK");
     return 0;

@@ -65,7 +65,12 @@ typedef enum {
     SUITE_STATUS_BAD_DNS_STATE,
     SUITE_STATUS_BAD_COMBINATION,
     SUITE_STATUS_BAD_HEARTBEAT,
-    SUITE_STATUS_BAD_SEQUENCE
+    SUITE_STATUS_BAD_SEQUENCE,
+    SUITE_STATUS_WRONG_BOOT,
+    SUITE_STATUS_DEAD_WRITER,
+    SUITE_STATUS_REPLAYED_SEQUENCE,
+    SUITE_STATUS_TIME_WENT_BACKWARDS,
+    SUITE_STATUS_STALE
 } suite_status_result;
 
 suite_status_result suite_status_encode(
@@ -75,6 +80,20 @@ suite_status_result suite_status_encode(
 suite_status_result suite_status_decode(
     const uint8_t *wire,
     size_t length,
+    suite_status_record *record);
+
+typedef int (*suite_status_pid_alive_fn)(void *ctx, uint32_t pid);
+
+suite_status_result suite_status_validate(
+    const uint8_t *wire,
+    size_t length,
+    uint64_t current_boot_sec,
+    uint64_t current_boot_usec,
+    uint64_t current_monotonic_ms,
+    uint64_t max_age_ms,
+    uint64_t previous_sequence,
+    suite_status_pid_alive_fn pid_alive,
+    void *pid_ctx,
     suite_status_record *record);
 
 const char *suite_status_result_name(suite_status_result result);

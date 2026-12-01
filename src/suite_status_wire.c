@@ -174,6 +174,37 @@ suite_status_result suite_status_decode(
     return SUITE_STATUS_OK;
 }
 
+suite_status_result suite_status_validate(
+    const uint8_t *wire,
+    size_t length,
+    uint64_t current_boot_sec,
+    uint64_t current_boot_usec,
+    uint64_t current_monotonic_ms,
+    uint64_t max_age_ms,
+    uint64_t previous_sequence,
+    suite_status_pid_alive_fn pid_alive,
+    void *pid_ctx,
+    suite_status_record *record) {
+    suite_status_record candidate;
+    suite_status_result result=suite_status_decode(wire,length,&candidate);
+    if(result!=SUITE_STATUS_OK)return result;
+
+    if(candidate.boot_sec!=current_boot_sec||
+       candidate.boot_usec!=current_boot_usec)
+        return SUITE_STATUS_WRONG_BOOT;
+    if(candidate.monotonic_ms>current_monotonic_ms)
+        return SUITE_STATUS_TIME_WENT_BACKWARDS;
+    if(current_monotonic_ms-candidate.monotonic_ms>max_age_ms)
+        return SUITE_STATUS_STALE;
+    if(candidate.sequence<=previous_sequence)
+        return SUITE_STATUS_REPLAYED_SEQUENCE;
+    if(!pid_alive||pid_alive(pid_ctx,candidate.writer_pid)!=1)
+        return SUITE_STATUS_DEAD_WRITER;
+
+    if(record)*record=candidate;
+    return SUITE_STATUS_OK;
+}
+
 const char *suite_status_result_name(suite_status_result result) {
     switch(result){
     case SUITE_STATUS_OK:return "OK";
@@ -191,6 +222,11 @@ const char *suite_status_result_name(suite_status_result result) {
     case SUITE_STATUS_BAD_COMBINATION:return "BAD_COMBINATION";
     case SUITE_STATUS_BAD_HEARTBEAT:return "BAD_HEARTBEAT";
     case SUITE_STATUS_BAD_SEQUENCE:return "BAD_SEQUENCE";
+    case SUITE_STATUS_WRONG_BOOT:return "WRONG_BOOT";
+    case SUITE_STATUS_DEAD_WRITER:return "DEAD_WRITER";
+    case SUITE_STATUS_REPLAYED_SEQUENCE:return "REPLAYED_SEQUENCE";
+    case SUITE_STATUS_TIME_WENT_BACKWARDS:return "TIME_WENT_BACKWARDS";
+    case SUITE_STATUS_STALE:return "STALE";
     default:return "UNKNOWN";
     }
 }
