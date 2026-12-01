@@ -1475,6 +1475,15 @@ def main() -> None:
     ):
         if required not in packet_function:
             fail(f"Firewall updater DNS readiness contract missing: {required}")
+    for required in (
+        "dns=COMPROMISED reason=SCENET_LEASE_",
+        "dns-runtime=COMPROMISED reason=SCENET_OWNERSHIP_",
+        "result=NF_PACKET_RUNTIME_COMPROMISED",
+    ):
+        if required not in packet_function:
+            fail(f"packet DNS ownership fail-closed contract missing: {required}")
+    if "dns=DEGRADED reason=SCENET_LEASE_" in packet_function:
+        fail("SceNet lease ambiguity is mislabeled as retryable DNS degradation")
 
     main_function = runtime.split("int main(void) {", 1)[1]
     if (
@@ -1619,6 +1628,14 @@ def main() -> None:
     route_function = runtime.split("static int run_route_runtime(", 1)[1].split(
         "int main(void)", 1
     )[0]
+    for required in (
+        "route-fallback dns=COMPROMISED reason=SCENET_OWNERSHIP_",
+        "route-fallback dns-runtime=COMPROMISED reason=SCENET_OWNERSHIP_",
+        "runtime.session.state=NF_STATE_DEGRADED",
+        "route-firewall=RETAIN_FAIL_CLOSED",
+    ):
+        if required not in route_function:
+            fail(f"route DNS ownership fail-closed contract missing: {required}")
     route_dns_stop_at = route_function.index(
         "suite_dns_supervisor_stop(&route_dns)"
     )
