@@ -16,6 +16,24 @@ extern "C" {
 #define SUITE_STATUS_FLAG_DNS_IPV4    0x00000004u
 #define SUITE_STATUS_FLAG_DNS_IPV6    0x00000008u
 
+/*
+ * Firewall state/policy values are part of the public nanoSUITE status wire.
+ * The PS5 integration adds compile-time assertions against the pinned
+ * nanoFIREWALL enums so these values cannot silently drift.
+ */
+#define SUITE_STATUS_FIREWALL_STATE_OBSERVE     0u
+#define SUITE_STATUS_FIREWALL_STATE_APPLYING    1u
+#define SUITE_STATUS_FIREWALL_STATE_VERIFYING   2u
+#define SUITE_STATUS_FIREWALL_STATE_VERIFIED    3u
+#define SUITE_STATUS_FIREWALL_STATE_RESTORING   4u
+#define SUITE_STATUS_FIREWALL_STATE_RESTORED    5u
+#define SUITE_STATUS_FIREWALL_STATE_DEGRADED    6u
+
+#define SUITE_STATUS_FIREWALL_ASSURANCE_NONE                0u
+#define SUITE_STATUS_FIREWALL_ASSURANCE_ROUTE_ISOLATION_V1  1u
+#define SUITE_STATUS_FIREWALL_ASSURANCE_PACKET_FILTER_V1    2u
+#define SUITE_STATUS_FIREWALL_ASSURANCE_NATIVE_SELECTIVE_V1 3u
+
 typedef enum {
     SUITE_STATUS_STARTING = 0,
     SUITE_STATUS_VERIFIED = 1,
