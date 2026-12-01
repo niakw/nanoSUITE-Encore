@@ -644,7 +644,9 @@ int suite_dns_engine_destroy(suite_dns_engine **engine) {
     if (stopped != SUITE_COMPONENT_OK)
         return -1;
 
-    (void)pthread_mutex_destroy(&(*engine)->listener_lock);
+    if (pthread_mutex_destroy(&(*engine)->listener_lock) != 0)
+        return -1;
+
     free(*engine);
     *engine = NULL;
     return 0;
