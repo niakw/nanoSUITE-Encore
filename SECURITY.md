@@ -13,6 +13,7 @@ This is defense in depth, not an absolute universal protection guarantee.
 - Before log/config/network side effects, nanoSUITE probes the standalone nanoFIREWALL and nanoDNS record locks with `F_GETLK`; active or unprovable legacy ownership refuses startup, while an unlocked stale file is accepted.
 - The legacy guard never creates, locks, unlocks, truncates or deletes the parent lock files.
 - The same read-only legacy-lock probe runs periodically while resident. A late standalone conflict is treated as an ownership compromise: global status becomes compromised and normal Firewall/route restoration is withheld. On the route fallback, the Sony SceNet lease is also retained so final SceNet termination cannot run underneath retained isolation state.
+- Any failed `no_internet` route restoration returns before Sony-adapter close, retaining the shared SceNet lease and recovery context instead of terminating networking under unproven route state.
 - nanoSUITE never rewrites the process AuthID for DNS. It records the current AuthID only as diagnostics; matching `0x4801000000000013` is not admission authority. DNS capability is proven by the actual shared-lease + loopback-listener path.
 - One shared SceNet owner performs process-level Init/Term.
 - One shared 64 KiB SceNet pool supports socket-based DNS operation.
