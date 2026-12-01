@@ -1412,6 +1412,7 @@ def main() -> None:
         "result=NF_RUNTIME_COMPROMISED",
         "route-firewall=RETAIN_FAIL_CLOSED",
         "route-fallback legacy conflict: retaining route isolation and Sony SceNet lease",
+        "route-restore=failed-or-compromised; retaining Sony SceNet lease and native recovery context",
         "return 16;",
     ):
         if required not in route_function_for_guard:
