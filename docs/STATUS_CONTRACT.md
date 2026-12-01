@@ -81,11 +81,11 @@ Schema v1 rejects every unknown flag bit. DNS `VERIFIED` is only semantically va
 
 ## Publication
 
-The record is encoded with zeroed reserved bytes and CRC32, written to a unique temporary file in `/data/nanosuite`, fsynced, atomically renamed to `status.bin`, then the directory is fsynced.
+The record is encoded with zeroed reserved bytes and CRC32, written to a unique temporary file in `/data/nanosuite`, file-fsynced and atomically renamed to `status.bin`. nanoSUITE also fsyncs the containing directory when the filesystem supports that operation; explicit `EINVAL` / `ENOTSUP` / `EOPNOTSUPP` directory-sync responses are treated as a filesystem capability boundary, while real I/O errors remain failures.
 
-A publication error removes the potentially stale public status.
+Before shared SceNet is opened, startup removes any stale global `status.bin` and requires that namespace clear to succeed. A publication error likewise attempts to remove the potentially stale public status. If that removal cannot be proven, the global-status lifecycle is latched **UNSAFE**, the runtime stops normal progress and network restoration is retained fail-closed rather than reopening the network under an ambiguous public status.
 
-The status is removed before normal native network teardown and on terminal abnormal paths controlled by nanoSUITE. The same combined status publisher is used by the packet runtime and the `no_internet` route-isolation fallback.
+On clean shutdown the status is removed, with success required, after updater/DNS drain and before native network teardown. Terminal abnormal paths controlled by nanoSUITE also attempt the checked removal before any independently safe restoration. The same combined status publisher is used by the packet runtime and the `no_internet` route-isolation fallback.
 
 ## Validation guidance
 
