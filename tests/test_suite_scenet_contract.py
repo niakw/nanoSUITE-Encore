@@ -16,6 +16,22 @@ class SharedSceNetContract(unittest.TestCase):
         self.assertEqual(SOURCE.count('dlsym(g_net.module, "sceNetInit")'),1)
         self.assertEqual(SOURCE.count('dlsym(g_net.module, "sceNetTerm")'),1)
 
+    def test_client_leases_cannot_become_init_or_term_owner(self):
+        acquire=SOURCE.split(
+            "suite_scenet_result suite_scenet_ps5_client_acquire(",1
+        )[1].split(
+            "suite_scenet_result suite_scenet_ps5_client_release(",1
+        )[0]
+        release=SOURCE.split(
+            "suite_scenet_result suite_scenet_ps5_client_release(",1
+        )[1].split(
+            "int suite_scenet_ps5_init_raw(",1
+        )[0]
+        self.assertIn("if (rc != SUITE_NET_ALREADY_ACTIVE)",acquire)
+        self.assertNotIn("rc != SUITE_NET_OK",acquire)
+        self.assertIn("if (rc != SUITE_NET_DEFERRED)",release)
+        self.assertNotIn("rc != SUITE_NET_OK",release)
+
     def test_shared_pool_is_exactly_64k(self):
         self.assertIn("#define SUITE_SCENET_POOL_BYTES (64 * 1024)",SOURCE)
         self.assertIn(
