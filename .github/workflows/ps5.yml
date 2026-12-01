@@ -47,6 +47,10 @@ jobs:
           python3 tools/check_components.py COMPONENTS.lock
           python3 tools/generate_dns_policy.py --check
           test "$(git -C firewall rev-parse HEAD)" = "f46893df0efabc1d93ce98b373a76e7d85f320cd"
+          grep -Fq '.global sceNetInit' sdk/sce_stubs/libSceNet.c
+          grep -Fq '.global sceNetTerm' sdk/sce_stubs/libSceNet.c
+          grep -Fq '.global sceNetPoolCreate' sdk/sce_stubs/libSceNet.c
+          grep -Fq '.global sceNetPoolDestroy' sdk/sce_stubs/libSceNet.c
 
       - name: Prepare single-ELF integration tree
         run: |
@@ -56,6 +60,9 @@ jobs:
           grep -Fq 'suite_dns_bridge_start(&suite_dns)' firewall/src/runtime_main.c
           grep -Fq 'suite_dns_bridge_stop(&suite_dns)' firewall/src/runtime_main.c
           ! grep -Eq 'sceNetInit|sceNetTerm|resident\.lock|sigaction\(' firewall/src/nanosuite/dns_engine.c
+          grep -Fq 'g_net.pool_create("nanosuite", SUITE_SCENET_POOL_BYTES, 0)' firewall/src/nanosuite/suite_scenet_ps5.c
+          grep -Fq 'g_net.pool_destroy(g_net.pool_id)' firewall/src/nanosuite/suite_scenet_ps5.c
+          ! grep -Eq 'sceNetPoolCreate|sceNetPoolDestroy' firewall/src/nanosuite/dns_engine.c
 
       - name: Build pinned TLS dependency
         working-directory: firewall
