@@ -59,7 +59,7 @@ def assert_not_contains(text: str, needle: str, label: str) -> None:
         fail(f"{label}: forbidden stale text present: {needle}")
 
 
-def audit_tree(tree: Path) -> None:
+def audit_tree(tree: Path, expected_suite_sha: str | None = None) -> None:
     if not tree.is_dir():
         fail(f"installation tree does not exist: {tree}")
 
@@ -175,6 +175,15 @@ def audit_tree(tree: Path) -> None:
         if not isinstance(value, str) or not HEX40.fullmatch(value):
             fail(f"build-manifest.json: invalid 40-hex SHA for {key}: {value!r}")
 
+    if expected_suite_sha is not None:
+        if not HEX40.fullmatch(expected_suite_sha):
+            fail(f"invalid expected suite SHA: {expected_suite_sha!r}")
+        if manifest.get("suite_source_sha") != expected_suite_sha:
+            fail(
+                "build-manifest.json: suite_source_sha does not match "
+                f"candidate commit {expected_suite_sha}"
+            )
+
 
 def audit_docs(repo_root: Path) -> None:
     documents = {
@@ -226,10 +235,11 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--tree", required=True, type=Path)
     parser.add_argument("--repo-root", default=Path("."), type=Path)
+    parser.add_argument("--expected-suite-sha")
     args = parser.parse_args()
 
     try:
-        audit_tree(args.tree.resolve())
+        audit_tree(args.tree.resolve(), args.expected_suite_sha)
         audit_docs(args.repo_root.resolve())
     except (AuditError, json.JSONDecodeError) as exc:
         print(f"nanoSUITE offline audit: FAILED: {exc}")
