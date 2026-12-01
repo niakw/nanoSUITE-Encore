@@ -1015,8 +1015,31 @@ def patch_runtime_main(firewall: Path) -> None:
         "                  !g_suite_config.dns_enabled?\"NOT_REQUIRED_DISABLED\":\n"
         "                  suite_authid_observation_name(suite_authid),\n"
         "                  (unsigned long long)suite_observed_authid);\n"
-        "    if(policy.runtime.mode!=NF_MODE_OBSERVE){\n        suite_scenet_result net_rc=(g_suite_config_loaded&&g_suite_config.dns_enabled)?
-            suite_scenet_ps5_open_exact(0,0):suite_scenet_ps5_open();\n        if(net_rc!=SUITE_SCENET_OK){\n            nf_log_printf(\"[nanosuite] ERROR shared-scenet=open-failed result=%s exit=20\\n\",\n                          suite_scenet_result_name(net_rc));\n            nf_ps5_status_remove(&app.status);\n            nf_log_close();\n            if(net_rc==SUITE_SCENET_TERM_FAILED)\n                _exit(20); /* singleton lock retained until process death */\n            nf_ps5_lock_release(&lock_fd);\n            nf_firewall_policy_free(&policy);\n            return 20;\n        }\n        g_suite_scenet_opened=1;\n        int init_raw=0;\n        (void)suite_scenet_ps5_init_raw(&init_raw);\n        nf_log_printf(\"[nanosuite] shared-scenet=READY init-raw=0x%08x owner=SUITE dns-abi=%s\\n\",\n                      (unsigned)init_raw,\n                      g_suite_config.dns_enabled?\"INIT0_TERM0_PREPOOL\":\"NOT_REQUIRED_DISABLED\");\n    }\n\n    if(nf_log_prune_traffic(NF_PS5_RUNTIME_DIR \"/network-rejected.log\",NF_PS5_RUNTIME_DIR \"/network-rejected.prev.log\")!=0)\n        puts(\"[nanofirewall] traffic-log-prune=failed\");\n",
+        "    if(policy.runtime.mode!=NF_MODE_OBSERVE){\n"
+        "        suite_scenet_result net_rc=\n"
+        "            (g_suite_config_loaded&&g_suite_config.dns_enabled)?\n"
+        "            suite_scenet_ps5_open_exact(0,0):\n"
+        "            suite_scenet_ps5_open();\n"
+        "        if(net_rc!=SUITE_SCENET_OK){\n"
+        "            nf_log_printf(\"[nanosuite] ERROR shared-scenet=open-failed result=%s exit=20\\n\",\n"
+        "                          suite_scenet_result_name(net_rc));\n"
+        "            nf_ps5_status_remove(&app.status);\n"
+        "            nf_log_close();\n"
+        "            if(net_rc==SUITE_SCENET_TERM_FAILED)\n"
+        "                _exit(20); /* singleton lock retained until process death */\n"
+        "            nf_ps5_lock_release(&lock_fd);\n"
+        "            nf_firewall_policy_free(&policy);\n"
+        "            return 20;\n"
+        "        }\n"
+        "        g_suite_scenet_opened=1;\n"
+        "        int init_raw=0;\n"
+        "        (void)suite_scenet_ps5_init_raw(&init_raw);\n"
+        "        nf_log_printf(\"[nanosuite] shared-scenet=READY init-raw=0x%08x owner=SUITE dns-abi=%s\\n\",\n"
+        "                      (unsigned)init_raw,\n"
+        "                      g_suite_config.dns_enabled?\"INIT0_TERM0_PREPOOL\":\"NOT_REQUIRED_DISABLED\");\n"
+        "    }\n\n"
+        "    if(nf_log_prune_traffic(NF_PS5_RUNTIME_DIR \"/network-rejected.log\",NF_PS5_RUNTIME_DIR \"/network-rejected.prev.log\")!=0)\n"
+        "        puts(\"[nanofirewall] traffic-log-prune=failed\");\n",
         "shared SceNet startup",
     )
 
@@ -1543,7 +1566,7 @@ def main() -> None:
         "suite_global_status_preflight_clear("
     )
     privilege_at = main_function.index("suite_ps5_inspect_authid(&suite_observed_authid)")
-    scenet_open_at = main_function.index("suite_scenet_ps5_open()")
+    scenet_open_at = main_function.index("suite_scenet_result net_rc=")
     dns_abi_at = main_function.index("dns-scenet-abi=UNQUALIFIED")
     first_runtime_at = min(
         main_function.index("run_packet_runtime(&app"),
@@ -1558,6 +1581,8 @@ def main() -> None:
             "startup ownership/status/DNS ABI gates must precede "
             "Firewall runtime admission"
         )
+    if "suite_scenet_ps5_open_exact(0,0)" not in main_function:
+        fail("integrated DNS does not use exact Init0/Term0 SceNet admission")
     for required in (
         "suite_scenet_ps5_require_term_raw(0)",
         "init_raw_rc!=0||init_raw!=0",
