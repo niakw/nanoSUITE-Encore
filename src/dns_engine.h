@@ -53,7 +53,7 @@ int suite_dns_engine_destroy(suite_dns_engine **engine);
 suite_component_ops suite_dns_engine_component_ops(suite_dns_engine *engine);
 
 int suite_dns_engine_get_status(
-    const suite_dns_engine *engine,
+    suite_dns_engine *engine,
     suite_dns_status *out);
 
 #ifdef __cplusplus
