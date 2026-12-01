@@ -2,6 +2,7 @@
 #include "../src/suite_config.h"
 
 #include <assert.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -60,6 +61,9 @@ static void test_strict_rejections(void){
         "[suite]\nmode=strict\n[firewall]\nmode=no_internet\n"
         "trusted_interface=wlan0\ntrusted_interface=wlan0\n"
         "[dns]\nenabled=0\n";
+    static const char strict_firewall[] =
+        "[suite]\nmode=strict\n[firewall]\nmode=strict\n"
+        "[dns]\nenabled=1\n";
 
     assert(suite_config_parse(unknown,sizeof(unknown)-1,&cfg)
            ==SUITE_CONFIG_UNKNOWN_SECTION);
@@ -69,6 +73,8 @@ static void test_strict_rejections(void){
            ==SUITE_CONFIG_MISSING_REQUIRED);
     assert(suite_config_parse(duplicate_iface,sizeof(duplicate_iface)-1,&cfg)
            ==SUITE_CONFIG_DUPLICATE_INTERFACE);
+    assert(suite_config_parse(strict_firewall,sizeof(strict_firewall)-1,&cfg)
+           ==SUITE_CONFIG_BAD_VALUE);
 }
 
 static void test_atomic_projection(void){
@@ -97,10 +103,41 @@ static void test_atomic_projection(void){
     assert(rmdir(dir)==0);
 }
 
+static void test_file_loader_rejects_aliasing(void){
+    char dir[]="/tmp/nanosuite-global-config-XXXXXX";
+    char path[512],hard[512],sym[512];
+    suite_config cfg;
+
+    assert(mkdtemp(dir)!=NULL);
+    assert(snprintf(path,sizeof(path),"%s/nanosuite.ini",dir)>0);
+    assert(snprintf(hard,sizeof(hard),"%s/hard.ini",dir)>0);
+    assert(snprintf(sym,sizeof(sym),"%s/sym.ini",dir)>0);
+
+    int fd=open(path,O_WRONLY|O_CREAT|O_EXCL,0600);
+    assert(fd>=0);
+    assert(write(fd,good,sizeof(good)-1)==(ssize_t)(sizeof(good)-1));
+    assert(close(fd)==0);
+
+    assert(suite_config_load_file(path,&cfg)==SUITE_CONFIG_OK);
+
+    assert(link(path,hard)==0);
+    assert(suite_config_load_file(path,&cfg)==SUITE_CONFIG_IO);
+    assert(unlink(hard)==0);
+
+    assert(symlink(path,sym)==0);
+    assert(suite_config_load_file(sym,&cfg)==SUITE_CONFIG_IO);
+    assert(unlink(sym)==0);
+
+    assert(suite_config_load_file(path,&cfg)==SUITE_CONFIG_OK);
+    assert(unlink(path)==0);
+    assert(rmdir(dir)==0);
+}
+
 int main(void){
     test_parse_and_render();
     test_strict_rejections();
     test_atomic_projection();
+    test_file_loader_rejects_aliasing();
     puts("suite config tests: OK");
     return 0;
 }
