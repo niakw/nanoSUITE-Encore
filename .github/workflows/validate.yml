@@ -252,6 +252,19 @@ jobs:
                   raise SystemExit(
                       f"Firewall updater DNS readiness contract missing: {required}"
                   )
+          for required in (
+              "dns=COMPROMISED reason=SCENET_LEASE_",
+              "dns-runtime=COMPROMISED reason=SCENET_OWNERSHIP_",
+              "result=NF_PACKET_RUNTIME_COMPROMISED",
+          ):
+              if required not in packet:
+                  raise SystemExit(
+                      f"packet DNS ownership fail-closed contract missing: {required}"
+                  )
+          if "dns=DEGRADED reason=SCENET_LEASE_" in packet:
+              raise SystemExit(
+                  "SceNet lease ambiguity is mislabeled retryable DNS degradation"
+              )
           updater_refusal = packet.index("updater-scenet-lease=REFUSED")
           updater_refusal_end = packet.index(
               "github-update=unavailable-local-retained", updater_refusal
@@ -356,6 +369,16 @@ jobs:
           route = runtime.split("static int run_route_runtime(", 1)[1].split(
               "int main(void)", 1
           )[0]
+          for required in (
+              "route-fallback dns=COMPROMISED reason=SCENET_OWNERSHIP_",
+              "route-fallback dns-runtime=COMPROMISED reason=SCENET_OWNERSHIP_",
+              "runtime.session.state=NF_STATE_DEGRADED",
+              "route-firewall=RETAIN_FAIL_CLOSED",
+          ):
+              if required not in route:
+                  raise SystemExit(
+                      f"route DNS ownership fail-closed contract missing: {required}"
+                  )
           if route.count("suite_legacy_residents_probe(&legacy_path)") != 1:
               raise SystemExit("route runtime legacy conflict monitor missing")
           if (
