@@ -1543,14 +1543,31 @@ def main() -> None:
     )
     privilege_at = main_function.index("suite_ps5_inspect_authid(&suite_observed_authid)")
     scenet_open_at = main_function.index("suite_scenet_ps5_open()")
+    dns_abi_at = main_function.index("dns-scenet-abi=UNQUALIFIED")
+    first_runtime_at = min(
+        main_function.index("run_packet_runtime(&app"),
+        main_function.index("run_route_runtime(&app"),
+    )
     if not (
         suite_lock_at < legacy_guard_at < log_open_at <
-        status_preflight_at < privilege_at < scenet_open_at
+        status_preflight_at < privilege_at < scenet_open_at <
+        dns_abi_at < first_runtime_at
     ):
         fail(
-            "startup ownership/status gates must precede shared SceNet "
-            "and all network mutation"
+            "startup ownership/status/DNS ABI gates must precede "
+            "Firewall runtime admission"
         )
+    for required in (
+        "suite_scenet_ps5_require_term_raw(0)",
+        "init_raw_rc!=0||init_raw!=0",
+        "expected-init=0",
+        "expected-term=0",
+        "dns-abi=%s",
+        "INIT0_TERM0",
+        'suite_scenet_finalize("DNS_SCENET_ABI_REJECT")',
+    ):
+        if required not in main_function:
+            fail(f"DNS SceNet exact ABI contract missing: {required}")
 
     term_failed_gate = main_function.index(
         "if(net_rc==SUITE_SCENET_TERM_FAILED)"
