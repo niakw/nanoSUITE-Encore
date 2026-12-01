@@ -183,7 +183,7 @@ class InstallTreeAuditTests(unittest.TestCase):
             )
             result = self.run_audit(tree, "1" * 40)
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("does not embed the expected nanoSUITE", result.stdout)
+            self.assertIn("does not embed the manifest nanoSUITE", result.stdout)
 
     def test_firewall_manifest_sha_must_be_embedded_in_final_elf(self) -> None:
         with tempfile.TemporaryDirectory() as td:
