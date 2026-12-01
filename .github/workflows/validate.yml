@@ -92,6 +92,22 @@ jobs:
           )
           if shutdown_join >= shutdown_release:
               raise SystemExit("shutdown releases updater SceNet before join")
+
+          status_remove = "suite_status_ps5_remove(&g_suite_status)"
+          dns_stop_start = packet.index("if(dns_stop!=0)")
+          dns_stop_exit = packet.index("_exit(NF_EXIT_SUITE_DNS_STALLED)", dns_stop_start)
+          if status_remove not in packet[dns_stop_start:dns_stop_exit]:
+              raise SystemExit("DNS stop failure can leave stale global suite status")
+
+          dns_release_start = packet.index("if(dns_release!=SUITE_SCENET_OK)")
+          dns_release_exit = packet.index(
+              "_exit(NF_EXIT_SUITE_DNS_STALLED)", dns_release_start
+          )
+          if status_remove not in packet[dns_release_start:dns_release_exit]:
+              raise SystemExit("DNS lease failure can leave stale global suite status")
+
+          if status_remove not in stall_block:
+              raise SystemExit("stalled Firewall updater can leave stale global suite status")
           PY
 
       - name: Adapt only standalone SceNet lifecycle assertions
