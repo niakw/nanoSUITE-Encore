@@ -67,6 +67,12 @@ class ProvenanceConstantTests(unittest.TestCase):
         source = prepare.read_text(encoding="utf-8")
         self.assertIn('firewall / "tools" / "build_bearssl.sh"', source)
         self.assertIn('if f"ref={BEARSSL_SHA}" not in bearssl_text:', source)
+        self.assertIn('f"BEARSSL_BUILD_SHA := {BEARSSL_SHA}\\n"', source)
+        self.assertNotIn('BEARSSL_BUILD_SHA ?=', source)
+        self.assertIn(
+            "-DNF_BEARSSL_BUILD_SHA='\\\"$(BEARSSL_BUILD_SHA)\\\"'",
+            source,
+        )
 
 
 if __name__ == "__main__":
