@@ -40,7 +40,6 @@ static int valid_mode(const char *value) {
     return !strcmp(value, "allow_internet_except") ||
            !strcmp(value, "block_internet_except") ||
            !strcmp(value, "no_internet") ||
-           !strcmp(value, "strict") ||
            !strcmp(value, "observe") ||
            !strcmp(value, "rules");
 }
@@ -234,27 +233,42 @@ suite_config_result suite_config_load_file(
     fd=open(path,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
     if(fd<0)return SUITE_CONFIG_IO;
 
-    if(fstat(fd,&st)!=0||!S_ISREG(st.st_mode)||st.st_size<0||
-       (uintmax_t)st.st_size>SUITE_CONFIG_MAX_BYTES){
+    if(fstat(fd,&st)!=0||!S_ISREG(st.st_mode)||st.st_nlink!=1||
+       st.st_size<0||(uintmax_t)st.st_size>SUITE_CONFIG_MAX_BYTES){
         int saved=errno?errno:EINVAL;
         (void)close(fd);errno=saved;return SUITE_CONFIG_IO;
     }
 
-    buffer=malloc((size_t)st.st_size+1u);
+    size_t expected=(size_t)st.st_size;
+    buffer=malloc(expected+1u);
     if(!buffer){(void)close(fd);return SUITE_CONFIG_IO;}
 
-    while(total<(size_t)st.st_size){
-        ssize_t n=read(fd,buffer+total,(size_t)st.st_size-total);
+    while(total<expected){
+        ssize_t n=read(fd,buffer+total,expected-total);
         if(n<0){
             if(errno==EINTR)continue;
-            free(buffer);(void)close(fd);return SUITE_CONFIG_IO;
+            int saved=errno;
+            free(buffer);(void)close(fd);errno=saved;return SUITE_CONFIG_IO;
         }
-        if(n==0)break;
+        if(n==0){
+            free(buffer);(void)close(fd);errno=EIO;return SUITE_CONFIG_IO;
+        }
         total+=(size_t)n;
     }
-    (void)close(fd);
-    buffer[total]='\0';
-    result=suite_config_parse(buffer,total,config);
+
+    {
+        char extra;
+        ssize_t tail;
+        do{tail=read(fd,&extra,1);}while(tail<0&&errno==EINTR);
+        int saved=tail<0?errno:0;
+        if(close(fd)!=0&&tail==0){tail=-1;saved=errno;}
+        if(tail!=0){
+            free(buffer);errno=saved?saved:EFBIG;return SUITE_CONFIG_IO;
+        }
+    }
+
+    buffer[expected]='\0';
+    result=suite_config_parse(buffer,expected,config);
     free(buffer);
     return result;
 }
@@ -331,7 +345,7 @@ suite_config_result suite_config_write_firewall_projection(
     fd=-1;
 
     if(renameat(dfd,tmpname,dfd,filename)!=0)goto done;
-    (void)fsync(dfd);
+    if(fsync(dfd)!=0)goto done;
     result=SUITE_CONFIG_OK;
 
 done:
