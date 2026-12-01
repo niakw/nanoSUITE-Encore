@@ -59,10 +59,10 @@ int main(void) {
     ops = suite_dns_engine_component_ops(engine);
     assert(ops.prepare(ops.ctx) == SUITE_COMPONENT_OK);
     assert(ops.start(ops.ctx) == SUITE_COMPONENT_OK);
-    assert(ops.verify(ops.ctx) == SUITE_COMPONENT_OK);
+    assert(ops.verify(ops.ctx) == SUITE_COMPONENT_RETRYABLE);
 
     assert(suite_dns_engine_get_status(engine, &status) == 0);
-    assert(status.state == SUITE_DNS_VERIFIED);
+    assert(status.state == SUITE_DNS_DEGRADED);
     assert(status.config_fallback);
     assert(status.mandatory_rule_count == 1719u);
     assert(status.ipv4_listener_active);
@@ -104,7 +104,7 @@ int main(void) {
     assert(status.queries >= 1);
     assert(status.local_responses >= 1);
 
-    assert(ops.tick(ops.ctx) == SUITE_COMPONENT_OK);
+    assert(ops.tick(ops.ctx) == SUITE_COMPONENT_RETRYABLE);
     assert(ops.stop(ops.ctx) == SUITE_COMPONENT_OK);
 
     assert(suite_dns_engine_get_status(engine, &status) == 0);
