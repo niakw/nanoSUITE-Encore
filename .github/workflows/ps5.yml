@@ -106,6 +106,23 @@ jobs:
              install-tree/data/nanosuite/firewall
 
           cp policy/nanodns4096.ini install-tree/data/nanosuite/nanodns4096.ini
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("install-tree/data/nanosuite/nanodns4096.ini")
+          text = path.read_text(encoding="utf-8")
+          replacements = {
+              "# Installed path: /data/nanodns/nanodns4096.ini":
+                  "# Installed path: /data/nanosuite/nanodns4096.ini",
+              "log=/data/nanodns/nanodns.log":
+                  "log=/data/nanosuite/nanosuite.log",
+          }
+          for old, new in replacements.items():
+              if text.count(old) != 1:
+                  raise SystemExit(f"DNS profile integration rewrite mismatch: {old!r}")
+              text = text.replace(old, new)
+          path.write_text(text, encoding="utf-8")
+          PY
           cp nanosuite.ini.example install-tree/data/nanosuite/nanosuite.ini
           cp firewall/nanosuite-build-manifest.json install-tree/data/nanosuite/build-manifest.json
 
@@ -120,6 +137,11 @@ jobs:
           test -s install-tree/data/nanosuite/firewall/nanofirewall.ini
           test ! -e install-tree/data/pldmgr/payloads/local/nanofirewall
           test ! -e install-tree/data/pldmgr/payloads/local/nanodns
+
+      - name: Final offline audit
+        run: |
+          set -euo pipefail
+          python3 tools/audit_install_tree.py --tree install-tree --repo-root .
 
       - name: Create one candidate ZIP
         run: |
