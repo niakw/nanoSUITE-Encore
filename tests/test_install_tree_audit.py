@@ -144,6 +144,15 @@ class InstallTreeAuditTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("standalone component path leaked", result.stdout)
 
+    def test_symlink_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tree = self.make_tree(Path(td))
+            link = tree / "data/nanosuite/firewall/denylist-link.ini"
+            link.symlink_to(tree / "data/nanosuite/firewall/denylist.ini")
+            result = self.run_audit(tree)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("symlinks are forbidden", result.stdout)
+
     def test_manifest_must_match_expected_suite_commit(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             tree = self.make_tree(Path(td))
