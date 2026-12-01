@@ -125,6 +125,13 @@ jobs:
           )[0]
           if "suite_scenet_ps5_client_acquire" not in supervisor:
               raise SystemExit("DNS supervisor lost shared SceNet acquire")
+          if "if (supervisor->compromised) return -1;" not in ensure:
+              raise SystemExit("DNS supervisor compromise is not latched")
+          acquire_failure = ensure.split(
+              "if (supervisor->last_lease_result != SUITE_SCENET_OK)", 1
+          )[1]
+          if "supervisor->compromised = 1;" not in acquire_failure:
+              raise SystemExit("ambiguous DNS SceNet acquire is not fail-closed")
           if "ensure_lease(supervisor)" not in start or "ensure_lease(supervisor)" not in tick:
               raise SystemExit("DNS bridge can start/tick without supervisor lease gate")
           if start.index("ensure_lease(supervisor)") >= start.index(
@@ -141,6 +148,13 @@ jobs:
               raise SystemExit("DNS shared lease can release before bridge teardown")
           if "supervisor->lease_active = 0;" not in stop[lease_release:]:
               raise SystemExit("DNS supervisor never clears proven released lease")
+          compromise_gate = stop.index("if (supervisor->compromised)")
+          if compromise_gate >= lease_release:
+              raise SystemExit(
+                  "latched DNS ownership compromise can retry lease release"
+              )
+          if "supervisor->compromised = 1;" not in stop:
+              raise SystemExit("DNS teardown failures do not latch compromise")
 
           updater_client = "SUITE_SCENET_CLIENT_FIREWALL_UPDATE"
           updater_acquire = packet.index(
