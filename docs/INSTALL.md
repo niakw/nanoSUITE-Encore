@@ -26,7 +26,7 @@ For DNS protection, configure the console DNS to loopback as required by nanoDNS
 127.0.0.1
 ```
 
-The integrated DNS worker binds the local DNS listener; the upstream resolvers remain configured in the DNS profile.
+The integrated DNS worker binds a local-only listener. The profile may use IPv4 loopback (`127/8`) and `::1` (or disable IPv6); LAN/WAN listener addresses are rejected. Upstream resolvers remain configured in the DNS profile, with a 50–2000 ms timeout allowed per attempt.
 
 ## First qualification target
 
