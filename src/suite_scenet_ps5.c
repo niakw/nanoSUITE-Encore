@@ -31,6 +31,7 @@ typedef struct {
 
     int opened;
     int base_lease;
+    suite_scenet_result close_failure;
 } suite_scenet_global;
 
 static suite_scenet_global g_net;
@@ -66,6 +67,7 @@ static int base_owner_consistent(void) {
     uint64_t expected = 1u;
 
     if (!g_net.opened || !g_net.base_lease ||
+        g_net.close_failure != SUITE_SCENET_OK ||
         !g_net.owner.initialized || g_net.owner.term_failed)
         return 0;
 
@@ -216,11 +218,21 @@ suite_scenet_result suite_scenet_ps5_close(int *term_raw_out) {
         return SUITE_SCENET_BAD_STATE;
 
     /*
+     * Pool destruction, final Term and aggregate-owner mismatches are
+     * one-way failures. Never retry a cleanup whose native result became
+     * ambiguous earlier in this process.
+     */
+    if (g_net.close_failure != SUITE_SCENET_OK)
+        return g_net.close_failure;
+
+    /*
      * Never destroy the shared pool from a state whose aggregate owner count
      * no longer matches the base lease plus all component leases.
      */
-    if (!base_owner_consistent())
-        return SUITE_SCENET_BAD_STATE;
+    if (!base_owner_consistent()) {
+        g_net.close_failure = SUITE_SCENET_BAD_STATE;
+        return g_net.close_failure;
+    }
 
     /*
      * Do not release the base lease while a backend retained its lease after
@@ -233,18 +245,23 @@ suite_scenet_result suite_scenet_ps5_close(int *term_raw_out) {
     /* nanoDNS 13.60 requires a SceNet socket pool. Destroy it only after
      * every client lease is gone and before the one real sceNetTerm. */
     if (g_net.pool_id >= 0) {
-        if (!g_net.pool_destroy || g_net.pool_destroy(g_net.pool_id) != 0)
-            return SUITE_SCENET_POOL_FAILED;
+        if (!g_net.pool_destroy || g_net.pool_destroy(g_net.pool_id) != 0) {
+            g_net.close_failure = SUITE_SCENET_POOL_FAILED;
+            return g_net.close_failure;
+        }
         g_net.pool_id = -1;
     }
 
     rc = suite_net_release(&g_net.owner);
     if (rc == SUITE_NET_TERM_FAILED) {
         if (term_raw_out) *term_raw_out = g_net.term_raw;
-        return SUITE_SCENET_TERM_FAILED;
+        g_net.close_failure = SUITE_SCENET_TERM_FAILED;
+        return g_net.close_failure;
     }
-    if (rc != SUITE_NET_OK)
-        return SUITE_SCENET_BAD_STATE;
+    if (rc != SUITE_NET_OK) {
+        g_net.close_failure = SUITE_SCENET_BAD_STATE;
+        return g_net.close_failure;
+    }
 
     g_net.base_lease = 0;
     if (term_raw_out) *term_raw_out = g_net.term_raw;
