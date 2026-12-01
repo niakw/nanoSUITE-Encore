@@ -39,6 +39,8 @@ runtime_main (validated Firewall orchestration, transformed)
         +-- dns_upstream
 ```
 
+With integrated DNS enabled, nanoSUITE also preserves the validated lifecycle raw-value contract from both parents on 13.60: the shared `sceNetInit` must return raw `0`, and DNS registers raw `0` as the required final `sceNetTerm` value before Firewall runtime admission. A mismatch is rejected before route/IPFW mutation; if cleanup itself becomes ambiguous, the singleton remains held until process death.
+
 The pool size remains exactly 64 KiB because that is the nanoDNS 13.60 source/console requirement. The integrated Firewall HTTPS transport creates no second SceNet pool; it uses BSD sockets and the system resolver under the same process-level SceNet lifecycle. nanoSUITE therefore does not guess a larger pool size before hardware evidence. Console qualification must explicitly exercise the DNS listeners and the optional HTTPS updater concurrently and prove that the shared 64 KiB pool remains sufficient.
 
 ## Legacy resident admission
