@@ -50,6 +50,8 @@ Rather than rewriting the validated Firewall orchestration into a new implementa
 - [x] one ELF;
 - [x] process label `nanosuite`;
 - [x] one singleton lock;
+- [x] read-only admission guard against active/unprovable standalone nanoFIREWALL/nanoDNS residents;
+- [x] stale unlocked legacy lock files accepted without deletion;
 - [x] one shared SceNet Init/Term;
 - [x] one shared 64 KiB SceNet socket pool;
 - [x] one root configuration;
@@ -69,6 +71,8 @@ Rather than rewriting the validated Firewall orchestration into a new implementa
 Required evidence:
 
 - [ ] exact candidate/build SHA confirmed in log and manifest;
+- [ ] standalone parent active-lock conflict refuses nanoSUITE with exit 22 before log/network side effects;
+- [ ] stale unlocked parent lock files do not block nanoSUITE startup;
 - [ ] single resident / no duplicate Firewall or nanoDNS payload;
 - [ ] shared SceNet init + pool startup succeeds;
 - [ ] Firewall selective packet-effect transition succeeds;
