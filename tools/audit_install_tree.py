@@ -144,6 +144,18 @@ def audit_tree(
                 f"{required!r}"
             )
 
+    canonical_root_ini = require_file(repo_root, "nanosuite.ini.example")
+    if root_ini.read_bytes() != canonical_root_ini.read_bytes():
+        fail(
+            "nanosuite.ini differs from the canonical repository "
+            "nanosuite.ini.example"
+        )
+    canonical_dns_profile = require_file(repo_root, "policy/nanodns4096.ini")
+    if dns_profile.read_bytes() != canonical_dns_profile.read_bytes():
+        fail(
+            "nanodns4096.ini differs from the canonical repository policy"
+        )
+
     root_text = read_text(root_ini)
     assert_contains(root_text, "[suite]", "nanosuite.ini")
     assert_contains(root_text, "[firewall]", "nanosuite.ini")
