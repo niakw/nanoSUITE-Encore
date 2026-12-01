@@ -77,6 +77,8 @@ Worker/listener flags and DNS counters are published whenever the engine status 
 - bit 3 — IPv6 listener active;
 - bit 4 — requested DNS config/profile is unavailable or rejected and the compiled mandatory fallback is the active policy.
 
+Schema v1 rejects every unknown flag bit. DNS `VERIFIED` is only semantically valid when both the worker-alive and IPv4-listener flags are present, and no DNS runtime flag is valid while DNS is disabled.
+
 ## Publication
 
 The record is encoded with zeroed reserved bytes and CRC32, written to a unique temporary file in `/data/nanosuite`, fsynced, atomically renamed to `status.bin`, then the directory is fsynced.
@@ -91,7 +93,7 @@ A consumer should reject:
 
 - wrong magic/version/size;
 - CRC failure;
-- impossible state combinations;
+- impossible state/flag combinations, including unknown schema-v1 flag bits;
 - a record from another boot;
 - dead writer PID;
 - replayed/non-increasing sequence;
