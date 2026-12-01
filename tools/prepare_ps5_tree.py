@@ -43,6 +43,8 @@ SUITE_FILES = [
     "suite_status_wire.c",
     "suite_status_ps5.h",
     "suite_status_ps5.c",
+    "suite_legacy_guard.h",
+    "suite_legacy_guard.c",
 ]
 
 SUITE_C_SOURCES = [
@@ -60,6 +62,7 @@ SUITE_C_SOURCES = [
     "src/nanosuite/suite_config.c",
     "src/nanosuite/suite_status_wire.c",
     "src/nanosuite/suite_status_ps5.c",
+    "src/nanosuite/suite_legacy_guard.c",
 ]
 
 
@@ -164,6 +167,7 @@ def patch_runtime_main(firewall: Path) -> None:
         '#include "nanosuite/suite_scenet_ps5.h"\n'
         '#include "nanosuite/suite_config.h"\n'
         '#include "nanosuite/suite_status_ps5.h"\n'
+        '#include "nanosuite/suite_legacy_guard.h"\n'
         '\n'
         '_Static_assert(NF_STATE_OBSERVE == SUITE_STATUS_FIREWALL_STATE_OBSERVE, "Firewall state wire drift");\n'
         '_Static_assert(NF_STATE_APPLYING == SUITE_STATUS_FIREWALL_STATE_APPLYING, "Firewall state wire drift");\n'
@@ -193,8 +197,9 @@ def patch_runtime_main(firewall: Path) -> None:
         text,
         "#define NF_EXIT_WORKER_STALLED 18\n",
         "#define NF_EXIT_WORKER_STALLED 18\n"
-        "#define NF_EXIT_SUITE_DNS_STALLED 21\n",
-        "suite DNS stalled exit code",
+        "#define NF_EXIT_SUITE_DNS_STALLED 21\n"
+        "#define NF_EXIT_SUITE_LEGACY_CONFLICT 22\n",
+        "suite extended exit codes",
     )
 
     text = replace_once(
@@ -713,6 +718,37 @@ def patch_runtime_main(firewall: Path) -> None:
         'syscall(SYS_thr_set_name,-1,"nanosuite")',
         "process thread label",
     )
+    legacy_guard_marker = (
+        "    if (nf_ps5_lock_acquire(NF_PS5_LOCK_PATH, &lock_fd) != 0) {\n"
+        "        puts(\"[nanofirewall] singleton=already-running-or-lock-failed\");\n"
+        "        return 3;\n"
+        "    }\n"
+        "    if (nf_log_open(NF_PS5_RUNTIME_DIR \"/nanofirewall.log\",\n"
+    )
+    legacy_guard_block = (
+        "    if (nf_ps5_lock_acquire(NF_PS5_LOCK_PATH, &lock_fd) != 0) {\n"
+        "        puts(\"[nanofirewall] singleton=already-running-or-lock-failed\");\n"
+        "        return 3;\n"
+        "    }\n"
+        "    {\n"
+        "        const char *legacy_path=NULL;\n"
+        "        suite_legacy_guard_result legacy=suite_legacy_residents_probe(&legacy_path);\n"
+        "        if(legacy!=SUITE_LEGACY_CLEAR){\n"
+        "            printf(\"[nanosuite] startup-refused legacy-resident=%s state=%s exit=%d; no config/log/network side effects\\n\",\n"
+        "                   legacy_path?legacy_path:\"?\",\n"
+        "                   suite_legacy_guard_result_name(legacy),\n"
+        "                   NF_EXIT_SUITE_LEGACY_CONFLICT);\n"
+        "            nf_ps5_lock_release(&lock_fd);\n"
+        "            return NF_EXIT_SUITE_LEGACY_CONFLICT;\n"
+        "        }\n"
+        "    }\n"
+        "    if (nf_log_open(NF_PS5_RUNTIME_DIR \"/nanofirewall.log\",\n"
+    )
+    text = replace_once(
+        text, legacy_guard_marker, legacy_guard_block,
+        "legacy standalone resident admission guard",
+    )
+
     config_load_marker = (
         "    if (nf_ps5_load_policy(NF_PS5_CONFIG_PATH, &policy) != 0) {\n"
         "        puts(\"[nanofirewall] ERROR stage=startup result=CONFIGURATION_REJECTED backend=not-started filter=NOT_ACTIVE exit=2\");\n"
