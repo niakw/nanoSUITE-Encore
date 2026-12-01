@@ -100,6 +100,18 @@ static void test_semantic_guards(void) {
     r.firewall_state=SUITE_STATUS_FIREWALL_STATE_DEGRADED;
     r.firewall_assurance=SUITE_STATUS_FIREWALL_ASSURANCE_NONE;
     assert(suite_status_encode(&r,wire)==SUITE_STATUS_OK);
+
+    r=verified_record();
+    r.flags|=SUITE_STATUS_FLAG_DNS_CONFIG_FALLBACK;
+    assert(suite_status_encode(&r,wire)==SUITE_STATUS_BAD_COMBINATION);
+
+    r=verified_record();
+    r.global_state=SUITE_STATUS_DEGRADED_DNS;
+    r.dns_state=SUITE_STATUS_DNS_DEGRADED;
+    r.flags|=SUITE_STATUS_FLAG_DNS_CONFIG_FALLBACK;
+    assert(suite_status_encode(&r,wire)==SUITE_STATUS_OK);
+    assert(suite_status_decode(wire,sizeof(wire),&r)==SUITE_STATUS_OK);
+    assert(r.flags&SUITE_STATUS_FLAG_DNS_CONFIG_FALLBACK);
 }
 
 static void test_atomic_file_publication(void) {
