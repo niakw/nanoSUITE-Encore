@@ -1415,9 +1415,9 @@ def main() -> None:
 
     main_function = runtime.split("int main(void) {", 1)[1]
     if (
-        '[nanosuite] build-commit=%s firewall-base=%s startup-path=COMMON'
+        '[nanosuite] build-commit=%s firewall-base=%s bearssl=%s startup-path=COMMON'
         not in main_function
-        or "NF_SUITE_BUILD_SHA,NF_BUILD_SHA" not in main_function
+        or "NF_SUITE_BUILD_SHA,NF_BUILD_SHA,NF_BEARSSL_BUILD_SHA" not in main_function
     ):
         fail("common startup path does not log exact suite/firewall provenance")
     suite_lock_at = main_function.index("nf_ps5_lock_acquire(NF_PS5_LOCK_PATH")
