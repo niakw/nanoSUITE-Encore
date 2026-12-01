@@ -108,6 +108,9 @@ static suite_status_result semantic_validate(const suite_status_record *r) {
     if(r->dns_state!=SUITE_STATUS_DNS_DISABLED&&
        !(r->flags&SUITE_STATUS_FLAG_DNS_ENABLED))
         return SUITE_STATUS_BAD_COMBINATION;
+    if((r->flags&SUITE_STATUS_FLAG_DNS_CONFIG_FALLBACK)&&
+       r->dns_state!=SUITE_STATUS_DNS_DEGRADED)
+        return SUITE_STATUS_BAD_COMBINATION;
 
     return SUITE_STATUS_OK;
 }
