@@ -67,6 +67,9 @@ jobs:
           grep -Fq 'suite_dns_supervisor_start(&suite_dns)' .transform-firewall/src/runtime_main.c
           grep -Fq 'suite_dns_supervisor_tick(&suite_dns)' .transform-firewall/src/runtime_main.c
           grep -Fq 'suite_dns_supervisor_stop(&suite_dns)' .transform-firewall/src/runtime_main.c
+          ! grep -R -Fq 'privileged' .transform-firewall/src/nanosuite/suite_dns_supervisor.c .transform-firewall/src/nanosuite/suite_dns_supervisor.h
+          grep -Fq 'suite_dns_enabled,NULL' .transform-firewall/src/runtime_main.c
+          grep -Fq 'route_dns_enabled,NULL' .transform-firewall/src/runtime_main.c
           ! grep -Fq 'suite_dns_bridge_tick(&suite_dns)' .transform-firewall/src/runtime_main.c
           ! grep -Fq 'suite_scenet_ps5_client_acquire(SUITE_SCENET_CLIENT_DNS)' .transform-firewall/src/runtime_main.c
           ! grep -Fq 'suite_scenet_ps5_client_release(SUITE_SCENET_CLIENT_DNS)' .transform-firewall/src/runtime_main.c
