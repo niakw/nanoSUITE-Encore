@@ -21,11 +21,18 @@ jobs:
           path: .transform-firewall
           persist-credentials: false
 
-      - name: Exercise complete integration transform
+      - name: Compile integration transform
+        run: python3 -m py_compile tools/prepare_ps5_tree.py
+
+      - name: Generate transformed Firewall tree
         run: |
           set -euo pipefail
           python3 tools/prepare_ps5_tree.py --suite . --firewall .transform-firewall
           git -C .transform-firewall diff --check
+
+      - name: Verify transformed integration contracts
+        run: |
+          set -euo pipefail
           test "$(grep -R -F 'suite_scenet_ps5_client_acquire(' .transform-firewall/src/{route_containment_ps5.c,native_selective_route_ps5.c,sce_net_dump_ps5.c,sony_adapter.c} | wc -l)" -ge 4
           ! grep -R -E 'c->net_init\(\)|s->net_init\(\)|g_dump\.net_init\(\)|a->net_init\(\)' .transform-firewall/src/{route_containment_ps5.c,native_selective_route_ps5.c,sce_net_dump_ps5.c,sony_adapter.c}
           ! grep -R -E 'c->net_term\(\)|s->net_term\(\)|g_dump\.net_term\(\)|a->net_term\(\)' .transform-firewall/src/{route_containment_ps5.c,native_selective_route_ps5.c,sce_net_dump_ps5.c,sony_adapter.c}
