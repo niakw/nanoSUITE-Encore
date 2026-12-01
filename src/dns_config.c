@@ -177,23 +177,25 @@ static int mandatory_mask_exact(const char *mask) {
 static int add_rule(suite_dns_config *cfg, const char *mask, const char *ip) {
     char normalized[SUITE_DNS_MAX_DOMAIN];
     suite_dns_override *rule;
+    struct in_addr parsed;
 
     if (!cfg || !mask || !ip) return -1;
     if (strlen(mask) >= SUITE_DNS_MAX_DOMAIN) return -1;
 
     normalize_domain(mask, normalized, sizeof(normalized));
+    if (!normalized[0]) return -1;
+    if (inet_pton(AF_INET, ip, &parsed) != 1) return -1;
 
     /*
-     * The standard 4096 profile repeats the mandatory compiled masks as
-     * 0.0.0.0 overrides. They are semantically unreachable because mandatory
-     * policy is evaluated first, so keep exactly one source of truth in RAM.
+     * The standard 4096 profile repeats mandatory compiled masks as the
+     * validated IPv4 unspecified address. Compare parsed network data, never
+     * raw user-controlled text, before removing this exact redundant deny.
      */
-    if (!strcmp(ip, "0.0.0.0") && mandatory_mask_exact(normalized)) {
+    if (parsed.s_addr == htonl(INADDR_ANY) &&
+        mandatory_mask_exact(normalized)) {
         cfg->mandatory_duplicates_skipped++;
         return 0;
     }
-
-    if (!normalized[0]) return -1;
     for (size_t i = 0; i < cfg->rule_count; ++i) {
         if (strcmp(cfg->rules[i].mask, normalized) == 0) return -1;
     }
@@ -218,7 +220,7 @@ static int add_rule(suite_dns_config *cfg, const char *mask, const char *ip) {
     }
 
     rule = &cfg->rules[cfg->rule_count];
-    if (inet_pton(AF_INET, ip, &rule->addr) != 1) return -1;
+    rule->addr = parsed;
 
     (void)snprintf(rule->mask, sizeof(rule->mask), "%s", normalized);
     (void)snprintf(rule->text, sizeof(rule->text), "%s", ip);
@@ -437,19 +439,18 @@ int suite_dns_config_parse_text(
     return 0;
 }
 
-int suite_dns_config_load_file(
+static int suite_dns_config_load_fd(
     suite_dns_config *cfg,
-    const char *path) {
-    int fd;
+    int fd) {
     struct stat st;
     char *buffer;
     size_t total = 0;
     int rc;
 
-    if (!cfg || !path) return -1;
-
-    fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
-    if (fd < 0) return -1;
+    if (!cfg || fd < 0) {
+        if (fd >= 0) (void)close(fd);
+        return -1;
+    }
 
     if (fstat(fd, &st) != 0 ||
         !S_ISREG(st.st_mode) ||
@@ -488,7 +489,6 @@ int suite_dns_config_load_file(
         total += (size_t)n;
     }
 
-    /* Reject a file that grew after fstat() instead of parsing a prefix. */
     {
         char extra;
         ssize_t tail;
@@ -512,6 +512,68 @@ int suite_dns_config_load_file(
     rc = suite_dns_config_parse_text(cfg, buffer, expected);
     free(buffer);
     return rc;
+}
+
+int suite_dns_config_load_file(
+    suite_dns_config *cfg,
+    const char *path) {
+    int fd;
+
+    if (!cfg || !path) return -1;
+    fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) return -1;
+    return suite_dns_config_load_fd(cfg, fd);
+}
+
+int suite_dns_config_load_runtime_profile(
+    suite_dns_config *cfg,
+    const char *path) {
+    static const char runtime_root[] = "/data/nanosuite";
+    static const char canonical_path[] =
+        "/data/nanosuite/nanodns4096.ini";
+    static const char canonical_name[] = "nanodns4096.ini";
+    int dfd = -1;
+    int fd = -1;
+    struct stat st;
+
+    if (!cfg || !path) return -1;
+
+#ifdef NANOSUITE_HOST_TEST
+    if (strcmp(path, canonical_path) != 0)
+        return suite_dns_config_load_file(cfg, path);
+#endif
+
+    if (strcmp(path, canonical_path) != 0) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    dfd = open(runtime_root, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    if (dfd < 0) return -1;
+    if (fstat(dfd, &st) != 0 || !S_ISDIR(st.st_mode)) {
+        int saved = errno ? errno : ENOTDIR;
+        (void)close(dfd);
+        errno = saved;
+        return -1;
+    }
+
+    fd = openat(
+        dfd, canonical_name,
+        O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) {
+        int saved = errno;
+        (void)close(dfd);
+        errno = saved;
+        return -1;
+    }
+    if (close(dfd) != 0) {
+        int saved = errno;
+        (void)close(fd);
+        errno = saved;
+        return -1;
+    }
+
+    return suite_dns_config_load_fd(cfg, fd);
 }
 
 int suite_dns_config_domain_is_excepted(

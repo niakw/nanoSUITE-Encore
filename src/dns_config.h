@@ -70,6 +70,11 @@ int suite_dns_config_load_file(
     suite_dns_config *cfg,
     const char *path);
 
+/* PS5 runtime loader: fixed root and canonical shipped profile. */
+int suite_dns_config_load_runtime_profile(
+    suite_dns_config *cfg,
+    const char *path);
+
 int suite_dns_config_domain_is_excepted(
     const suite_dns_config *cfg,
     const char *domain);

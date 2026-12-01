@@ -500,7 +500,8 @@ static suite_component_result dns_prepare(void *ctx) {
     }
 
     e->config_fallback = 0;
-    if (suite_dns_config_load_file(&e->config, e->profile_path) != 0) {
+    if (suite_dns_config_load_runtime_profile(
+            &e->config, e->profile_path) != 0) {
         memset(&e->config, 0, sizeof(e->config));
         suite_dns_config_defaults(&e->config);
         e->config_fallback = 1;

@@ -325,14 +325,11 @@ suite_config_result suite_config_render_firewall(
     return SUITE_CONFIG_OK;
 }
 
-static int write_all(int fd,const char *data,size_t length){
-    size_t off=0;
-    while(off<length){
-        ssize_t n=write(fd,data+off,length-off);
-        if(n<0){if(errno==EINTR)continue;return -1;}
-        if(n==0)return -1;
-        off+=(size_t)n;
-    }
+static int write_projection(FILE *stream,const char *data,size_t length){
+    if(!stream||(!data&&length))return -1;
+    if(length&&fwrite(data,1,length,stream)!=length)return -1;
+    if(fflush(stream)!=0)return -1;
+    if(fsync(fileno(stream))!=0)return -1;
     return 0;
 }
 
@@ -345,6 +342,7 @@ suite_config_result suite_config_write_firewall_projection(
     char tmpname[128] = {0};
     struct timespec now;
     int dfd=-1,fd=-1;
+    FILE *stream=NULL;
     suite_config_result result=SUITE_CONFIG_PROJECTION_FAILED;
 
     if(!config||!directory||!filename||!strchr(filename,'.')||
@@ -380,15 +378,19 @@ suite_config_result suite_config_write_firewall_projection(
             goto done;
     }
 
-    if(write_all(fd,rendered,length)!=0||fsync(fd)!=0)goto done;
-    if(close(fd)!=0){fd=-1;goto done;}
+    stream=fdopen(fd,"wb");
+    if(!stream)goto done;
     fd=-1;
+    if(write_projection(stream,rendered,length)!=0)goto done;
+    if(fclose(stream)!=0){stream=NULL;goto done;}
+    stream=NULL;
 
     if(renameat(dfd,tmpname,dfd,filename)!=0)goto done;
     if(sync_directory_if_supported(dfd)!=0)goto done;
     result=SUITE_CONFIG_OK;
 
 done:
+    if(stream)(void)fclose(stream);
     if(fd>=0)(void)close(fd);
     if(result!=SUITE_CONFIG_OK&&tmpname[0])
         (void)unlinkat(dfd,tmpname,0);

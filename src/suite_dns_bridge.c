@@ -29,7 +29,8 @@ static int configured_profile_is_ready(const suite_dns_bridge *bridge) {
 
     if (!bridge || !bridge->profile_path) return 0;
     memset(&candidate, 0, sizeof(candidate));
-    rc = suite_dns_config_load_file(&candidate, bridge->profile_path);
+    rc = suite_dns_config_load_runtime_profile(
+        &candidate, bridge->profile_path);
     if (rc == 0)
         suite_dns_config_release(&candidate);
     return rc == 0;
