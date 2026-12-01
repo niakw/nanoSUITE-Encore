@@ -10,6 +10,7 @@ import subprocess
 from pathlib import Path
 
 FIREWALL_SHA = "f46893df0efabc1d93ce98b373a76e7d85f320cd"
+DNS_INTEGRATION_SHA = "697e8f7c362954353ea2275dd1bde907c54d19c7"
 PS5_SDK_SHA = "4122b714c7e7a9449d403812b9d640bf7a55af3f"
 
 SUITE_FILES = [
@@ -1338,6 +1339,8 @@ def write_manifest(suite: Path, firewall: Path) -> None:
     dns_component = lock["components"]["dns"]
     if firewall_component["integration_source_sha"] != FIREWALL_SHA:
         fail("COMPONENTS.lock Firewall integration pin does not match transform")
+    if dns_component["integration_source_sha"] != DNS_INTEGRATION_SHA:
+        fail("COMPONENTS.lock DNS integration pin does not match extracted policy/runtime source")
     manifest = {
         "schema": 2,
         "suite_source_sha": git_head(suite),
