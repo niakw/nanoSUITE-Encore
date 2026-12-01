@@ -12,6 +12,7 @@ This is defense in depth, not an absolute universal protection guarantee.
 - One process owns the integrated runtime.
 - Before log/config/network side effects, nanoSUITE probes the standalone nanoFIREWALL and nanoDNS record locks with `F_GETLK`; active or unprovable legacy ownership refuses startup, while an unlocked stale file is accepted.
 - The legacy guard never creates, locks, unlocks, truncates or deletes the parent lock files.
+- nanoSUITE never rewrites the process AuthID for DNS. It only verifies that the loader already supplied `0x4801000000000013`; a mismatch/unreadable value degrades DNS instead of changing Firewall credentials.
 - One shared SceNet owner performs process-level Init/Term.
 - One shared 64 KiB SceNet pool supports socket-based DNS operation.
 - Every Firewall backend and the Firewall startup update worker own explicit SceNet leases while active.
