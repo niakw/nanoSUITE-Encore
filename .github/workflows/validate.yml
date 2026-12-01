@@ -30,6 +30,12 @@ jobs:
           ! grep -R -E 'c->net_init\(\)|s->net_init\(\)|g_dump\.net_init\(\)|a->net_init\(\)' .transform-firewall/src/{route_containment_ps5.c,native_selective_route_ps5.c,sce_net_dump_ps5.c,sony_adapter.c}
           ! grep -R -E 'c->net_term\(\)|s->net_term\(\)|g_dump\.net_term\(\)|a->net_term\(\)' .transform-firewall/src/{route_containment_ps5.c,native_selective_route_ps5.c,sce_net_dump_ps5.c,sony_adapter.c}
 
+      - name: Adapt only standalone SceNet lifecycle assertions
+        run: |
+          set -euo pipefail
+          python3 tools/adapt_firewall_contracts.py --firewall .transform-firewall
+          git -C .transform-firewall diff --check
+
       - name: Run transformed Firewall Python contracts
         run: |
           set -euo pipefail
