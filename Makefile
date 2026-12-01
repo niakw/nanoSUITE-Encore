@@ -14,6 +14,7 @@ SUITE_STATUS_TEST := $(BUILD_DIR)/test_suite_status
 DNS_BRIDGE_TEST := $(BUILD_DIR)/test_suite_dns_bridge
 DNS_SUPERVISOR_TEST := $(BUILD_DIR)/test_suite_dns_supervisor
 SUITE_CONFIG_TEST := $(BUILD_DIR)/test_suite_config
+LEGACY_GUARD_TEST := $(BUILD_DIR)/test_suite_legacy_guard
 
 .PHONY: all test generate check-generated clean
 
@@ -58,13 +59,16 @@ $(DNS_SUPERVISOR_TEST): src/suite_dns_supervisor.c src/suite_dns_supervisor.h sr
 $(SUITE_CONFIG_TEST): src/suite_config.c src/suite_config.h tests/test_suite_config.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -Isrc -o $@ src/suite_config.c tests/test_suite_config.c
 
+$(LEGACY_GUARD_TEST): src/suite_legacy_guard.c src/suite_legacy_guard.h tests/test_suite_legacy_guard.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -Isrc -o $@ src/suite_legacy_guard.c tests/test_suite_legacy_guard.c
+
 generate:
 	python3 tools/generate_dns_policy.py
 
 check-generated:
 	python3 tools/generate_dns_policy.py --check
 
-test: check-generated $(LIFECYCLE_TEST) $(DNS_POLICY_TEST) $(DNS_WIRE_TEST) $(DNS_UPSTREAM_TEST) $(NET_OWNER_TEST) $(DNS_CONFIG_TEST) $(DNS_REQUEST_TEST) $(DNS_ENGINE_TEST) $(SUITE_STATUS_TEST) $(DNS_BRIDGE_TEST) $(DNS_SUPERVISOR_TEST) $(SUITE_CONFIG_TEST)
+test: check-generated $(LIFECYCLE_TEST) $(DNS_POLICY_TEST) $(DNS_WIRE_TEST) $(DNS_UPSTREAM_TEST) $(NET_OWNER_TEST) $(DNS_CONFIG_TEST) $(DNS_REQUEST_TEST) $(DNS_ENGINE_TEST) $(SUITE_STATUS_TEST) $(DNS_BRIDGE_TEST) $(DNS_SUPERVISOR_TEST) $(SUITE_CONFIG_TEST) $(LEGACY_GUARD_TEST)
 	./$(LIFECYCLE_TEST)
 	./$(DNS_POLICY_TEST)
 	./$(DNS_WIRE_TEST)
@@ -77,6 +81,7 @@ test: check-generated $(LIFECYCLE_TEST) $(DNS_POLICY_TEST) $(DNS_WIRE_TEST) $(DN
 	./$(DNS_BRIDGE_TEST)
 	./$(DNS_SUPERVISOR_TEST)
 	./$(SUITE_CONFIG_TEST)
+	./$(LEGACY_GUARD_TEST)
 	python3 tools/check_components.py COMPONENTS.lock
 
 clean:
