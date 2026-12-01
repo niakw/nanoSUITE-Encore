@@ -119,7 +119,7 @@ static void test_lease_failure_latches_compromise(const char *profile) {
     assert(release_calls == 0);
 }
 
-static void test_release_failure_retains_lease(const char *profile) {
+static void test_release_failure_latches_and_preserves_lease(const char *profile) {
     suite_dns_supervisor supervisor;
 
     reset_fakes();
@@ -130,14 +130,20 @@ static void test_release_failure_retains_lease(const char *profile) {
     release_result = SUITE_SCENET_BAD_STATE;
     assert(suite_dns_supervisor_stop(&supervisor) == -1);
     assert(supervisor.stop_failure == SUITE_DNS_STOP_LEASE_FAILED);
+    assert(supervisor.compromised);
     assert(supervisor.lease_active);
     assert(release_calls == 1);
     assert(supervisor.bridge.engine == NULL);
 
+    /*
+     * Even if a later fake backend says OK, an ambiguous release is not
+     * retried in-process. The lease marker is deliberately retained.
+     */
     release_result = SUITE_SCENET_OK;
-    assert(suite_dns_supervisor_stop(&supervisor) == 0);
-    assert(!supervisor.lease_active);
-    assert(release_calls == 2);
+    assert(suite_dns_supervisor_stop(&supervisor) == -1);
+    assert(supervisor.stop_failure == SUITE_DNS_STOP_LEASE_FAILED);
+    assert(supervisor.lease_active);
+    assert(release_calls == 1);
 }
 
 static void test_disabled_and_unprivileged_never_acquire(const char *profile) {
@@ -169,7 +175,7 @@ int main(void) {
 
     test_verified_start_and_clean_stop(profile);
     test_lease_failure_latches_compromise(profile);
-    test_release_failure_retains_lease(profile);
+    test_release_failure_latches_and_preserves_lease(profile);
     test_disabled_and_unprivileged_never_acquire(profile);
 
     assert(unlink(profile) == 0);
