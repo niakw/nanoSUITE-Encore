@@ -65,6 +65,9 @@ static void test_strict_rejections(void){
         "[suite]\nmode=strict\n[firewall]\nmode=strict\n"
         "[dns]\nenabled=1\n";
 
+    static const char observe_firewall[] =
+        "[suite]\nmode=strict\n[firewall]\nmode=observe\n"
+        "[dns]\nenabled=0\n";
     assert(suite_config_parse(unknown,sizeof(unknown)-1,&cfg)
            ==SUITE_CONFIG_UNKNOWN_SECTION);
     assert(suite_config_parse(bad_profile,sizeof(bad_profile)-1,&cfg)
@@ -74,6 +77,8 @@ static void test_strict_rejections(void){
     assert(suite_config_parse(duplicate_iface,sizeof(duplicate_iface)-1,&cfg)
            ==SUITE_CONFIG_DUPLICATE_INTERFACE);
     assert(suite_config_parse(strict_firewall,sizeof(strict_firewall)-1,&cfg)
+           ==SUITE_CONFIG_BAD_VALUE);
+    assert(suite_config_parse(observe_firewall,sizeof(observe_firewall)-1,&cfg)
            ==SUITE_CONFIG_BAD_VALUE);
 }
 
