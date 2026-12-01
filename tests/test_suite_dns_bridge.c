@@ -22,10 +22,23 @@ int main(void) {
     assert(status.config_fallback);
 
     assert(suite_dns_bridge_tick(&bridge) == 0);
+
+    /*
+     * Historical runtime compromise must not masquerade as teardown failure.
+     * Once stop/join + destroy are clean, Firewall restoration may continue.
+     */
+    bridge.compromised = 1;
     assert(suite_dns_bridge_stop(&bridge) == 0);
     assert(bridge.engine == NULL);
     assert(!bridge.started);
     assert(!bridge.prepared);
+
+    suite_dns_bridge_init(
+        &bridge,
+        "/tmp/nanosuite-bridge-never-created.ini",
+        0);
+    bridge.compromised = 1;
+    assert(suite_dns_bridge_stop(&bridge) == 0);
 
     puts("dns bridge tests: OK");
     return 0;
