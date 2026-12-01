@@ -18,18 +18,11 @@ The suite adapter must preserve the tested enforcement logic, especially:
 - carriers -> deny routes -> default restore -> IPFW restore shutdown order;
 - explicit status assurance semantics.
 
-### Firewall adapter target
+### Firewall integration boundary
 
-```c
-firewall_engine_prepare(...)
-firewall_engine_start(...)
-firewall_engine_verify(...)
-firewall_engine_tick(...)
-firewall_engine_stop(...)
-firewall_engine_status(...)
-```
+The validated Firewall orchestration remains in the pinned `runtime_main.c`; nanoSUITE applies a deterministic transform rather than rewriting the enforcement algorithms. Process-level paths, config/status roots and SceNet ownership are adapted while the parent enforcement/recovery machinery remains intact.
 
-The first extraction should move orchestration out of standalone `runtime_main.c` without rewriting the native enforcement algorithms.
+The `no_internet` route-isolation fallback is retained and now participates in the same suite DNS/global-status lifecycle. The parent `observe` mode remains available standalone but is intentionally not admitted by nanoSUITE strict yet.
 
 ## nanoDNS Encore
 
@@ -45,16 +38,9 @@ The integration source contains post-release lifecycle changes and therefore has
 
 nanoDNS currently concentrates configuration, process lifecycle, SceNet ownership, listener management, DNS parsing and policy in one `main.c`. The first major refactor is to separate process concerns from DNS-engine concerns.
 
-### DNS adapter target
+### DNS integration boundary
 
-```c
-dns_engine_prepare(...)
-dns_engine_start(...)
-dns_engine_verify(...)
-dns_engine_tick(...)
-dns_engine_stop(...)
-dns_engine_status(...)
-```
+The reusable DNS engine/bridge is now wrapped by a suite-level supervisor that owns the DNS SceNet lease and the start/retry/stop lifecycle. No packet or route runtime may acquire/release that DNS lease directly.
 
 The reusable DNS engine keeps:
 
