@@ -52,9 +52,9 @@ The same probe is repeated from both active runtime families. A late conflict on
 
 ## Process credential boundary
 
-The standalone nanoDNS code can rewrite its process AuthID to `0x4801000000000013`. nanoSUITE does not inherit that behavior because the integrated process also owns the Firewall runtime. The suite reads the current AuthID from the pinned SDK and only admits DNS as privileged when the loader already supplied the required value. It never calls `kernel_set_ucred_authid`.
+The standalone nanoDNS code can rewrite its process AuthID to `0x4801000000000013`. nanoSUITE does not inherit that behavior because the integrated process also owns the Firewall runtime. The suite reads the current AuthID from the pinned SDK for diagnostics only and never calls `kernel_set_ucred_authid`.
 
-A different or unreadable AuthID leaves DNS in the supervisor's degraded path while the Firewall keeps the exact process identity under which nanoSUITE was launched. This avoids silently changing the credential context of native Firewall APIs after their parent qualification.
+The AuthID observation is **not DNS admission authority**. nanoSUITE preserves the exact process identity supplied by the loader, acquires the DNS shared-SceNet lease, and lets the actual IPv4 loopback listener/bind path prove capability. A different or unreadable AuthID is therefore logged but does not artificially disable a resolver that can genuinely bind and operate.
 
 ## SceNet ownership
 
