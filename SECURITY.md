@@ -20,6 +20,7 @@ This is defense in depth, not an absolute universal protection guarantee.
 - Firewall admission precedes DNS global verification.
 - DNS success never upgrades a failed Firewall.
 - DNS failure never automatically tears down an already verified Firewall during runtime.
+- On the packet runtime, the Firewall HTTPS updater is joined and its lease released before DNS teardown; this avoids removing the loopback resolver underneath native resolver code.
 - DNS worker teardown and DNS lease release are completed before native Firewall restoration on both packet and route-isolation runtimes.
 - If DNS teardown or its lease release is ambiguous, normal Firewall/SceNet teardown is aborted.
 - Broad route flushes are forbidden.
