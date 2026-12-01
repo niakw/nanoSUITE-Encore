@@ -147,6 +147,19 @@ static void test_atomic_file_publication(void) {
     in.writer_pid=3;
     in.heartbeat_ms=2000;
     in.sequence=77;
+
+    /*
+     * Simulate a crash residue from the former PID+sequence temp scheme.
+     * The new boot/monotonic-qualified temp name must not collide with it.
+     */
+    char stale[256];
+    assert(snprintf(
+        stale,sizeof(stale),"%s/.status.%u.%llu.tmp",
+        dir,(unsigned)getpid(),(unsigned long long)in.sequence)>0);
+    int stale_fd=open(stale,O_WRONLY|O_CREAT|O_EXCL,0600);
+    assert(stale_fd>=0);
+    assert(close(stale_fd)==0);
+
     assert(suite_status_ps5_publish(&ctx,&in)==0);
 
     assert(snprintf(path,sizeof(path),"%s/status.bin",dir)>0);
@@ -164,6 +177,7 @@ static void test_atomic_file_publication(void) {
 
     suite_status_ps5_remove(&ctx);
     assert(access(path,F_OK)!=0);
+    assert(unlink(stale)==0);
     assert(rmdir(dir)==0);
 }
 
