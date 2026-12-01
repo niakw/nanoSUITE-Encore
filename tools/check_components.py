@@ -31,6 +31,7 @@ EXPECTED_COMPONENTS = {
         "artifact": "nanodns-13.60-v0.4-13.60.4-install.zip",
         "artifact_sha256": "a4d4fb2bf52b3fd91dc71ddff973f59d1edd4af420bee9bbfb9bc9a7ac0b7155",
         "license": "GPL-3.0",
+        "note": "integration source is ahead of the validated release; nanoSUITE inherits no hardware qualification from that delta",
     },
 }
 
@@ -62,6 +63,11 @@ def main():
         if not DIGEST_RE.fullmatch(c["artifact_sha256"]):
             fail(f"{name}.artifact_sha256 invalid")
         expected = EXPECTED_COMPONENTS[name]
+        if set(c) != set(expected):
+            fail(
+                f"{name} keys drifted from canonical set: "
+                f"expected {sorted(expected)}, got {sorted(c)}"
+            )
         for key, expected_value in expected.items():
             if c.get(key) != expected_value:
                 fail(
