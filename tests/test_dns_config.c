@@ -1,7 +1,7 @@
+#define _POSIX_C_SOURCE 200809L
 #include "../src/dns_config.h"
 #include "../src/dns_policy.h"
 
-#define _POSIX_C_SOURCE 200809L
 #include <assert.h>
 #include <fcntl.h>
 #include <stdio.h>
