@@ -86,6 +86,16 @@ class ComponentPinContractTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("dns keys drifted", result.stdout)
 
+    def test_extra_top_level_metadata_is_rejected(self):
+        data = json.loads(LOCK.read_text(encoding="utf-8"))
+        data["unexpected"] = "drift"
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "COMPONENTS.lock"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            result = self.run_checker(path)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("top-level keys drifted", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
