@@ -831,14 +831,12 @@ def patch_runtime_main(firewall: Path) -> None:
         text,
         "    if(nf_log_prune_traffic(NF_PS5_RUNTIME_DIR \"/network-rejected.log\",NF_PS5_RUNTIME_DIR \"/network-rejected.prev.log\")!=0)\n        puts(\"[nanofirewall] traffic-log-prune=failed\");\n",
         "    uint64_t suite_observed_authid=0;\n"
-        "    int suite_authid_rc=1;\n"
+        "    suite_authid_observation suite_authid=SUITE_AUTHID_UNPROVEN;\n"
         "    if(g_suite_config_loaded&&g_suite_config.dns_enabled)\n"
-        "        suite_authid_rc=suite_ps5_verify_network_privileges(&suite_observed_authid);\n"
-        "    g_suite_dns_privileged=g_suite_config_loaded&&g_suite_config.dns_enabled&&suite_authid_rc==0;\n"
-        "    nf_log_printf(\"[nanosuite] dns-authid=%s observed=0x%016llx mutation=NONE\\n\",\n"
+        "        suite_authid=suite_ps5_inspect_authid(&suite_observed_authid);\n"
+        "    nf_log_printf(\"[nanosuite] dns-authid=%s observed=0x%016llx mutation=NONE admission=LISTENER_CAPABILITY\\n\",\n"
         "                  !g_suite_config.dns_enabled?\"NOT_REQUIRED_DISABLED\":\n"
-        "                  suite_authid_rc==0?\"READY_UNCHANGED\":\n"
-        "                  suite_authid_rc>0?\"MISMATCH_DNS_WILL_DEGRADE\":\"UNPROVEN_DNS_WILL_DEGRADE\",\n"
+        "                  suite_authid_observation_name(suite_authid),\n"
         "                  (unsigned long long)suite_observed_authid);\n"
         "    if(policy.runtime.mode!=NF_MODE_OBSERVE){\n        suite_scenet_result net_rc=suite_scenet_ps5_open();\n        if(net_rc!=SUITE_SCENET_OK){\n            nf_log_printf(\"[nanosuite] ERROR shared-scenet=open-failed result=%s exit=20\\n\",\n                          suite_scenet_result_name(net_rc));\n            nf_ps5_status_remove(&app.status);\n            nf_log_close();\n            nf_ps5_lock_release(&lock_fd);\n            nf_firewall_policy_free(&policy);\n            return 20;\n        }\n        g_suite_scenet_opened=1;\n        int init_raw=0;\n        (void)suite_scenet_ps5_init_raw(&init_raw);\n        nf_log_printf(\"[nanosuite] shared-scenet=READY init-raw=0x%08x owner=SUITE\\n\",\n                      (unsigned)init_raw);\n    }\n\n    if(nf_log_prune_traffic(NF_PS5_RUNTIME_DIR \"/network-rejected.log\",NF_PS5_RUNTIME_DIR \"/network-rejected.prev.log\")!=0)\n        puts(\"[nanofirewall] traffic-log-prune=failed\");\n",
         "shared SceNet startup",
@@ -1282,7 +1280,7 @@ def main() -> None:
     suite_lock_at = main_function.index("nf_ps5_lock_acquire(NF_PS5_LOCK_PATH")
     legacy_guard_at = main_function.index("suite_legacy_residents_probe(&legacy_path)")
     log_open_at = main_function.index("nf_log_open(")
-    privilege_at = main_function.index("suite_ps5_verify_network_privileges(&suite_observed_authid)")
+    privilege_at = main_function.index("suite_ps5_inspect_authid(&suite_observed_authid)")
     scenet_open_at = main_function.index("suite_scenet_ps5_open()")
     if not (
         suite_lock_at < legacy_guard_at < log_open_at <
@@ -1295,20 +1293,33 @@ def main() -> None:
     privilege_source = (
         firewall / "src" / "nanosuite" / "suite_privilege_ps5.c"
     ).read_text(encoding="utf-8")
+    privilege_header = (
+        firewall / "src" / "nanosuite" / "suite_privilege_ps5.h"
+    ).read_text(encoding="utf-8")
     if "kernel_get_ucred_authid" not in privilege_source:
-        fail("integrated privilege gate does not verify current AuthID")
-    if "kernel_set_ucred_authid" in privilege_source:
-        fail("integrated privilege gate must never mutate process AuthID")
+        fail("integrated AuthID diagnostics do not inspect current identity")
+    if "kernel_set_ucred_authid" in privilege_source or        "kernel_set_ucred_authid" in privilege_header:
+        fail("integrated AuthID diagnostics must never mutate process identity")
+    if "result is not DNS admission authority" not in privilege_header:
+        fail("AuthID observation is not explicitly separated from DNS admission")
     for required in (
-        "AUTHID_NOT_PREPROVISIONED",
-        "credential-mutation=NONE",
-        "retry=RESTART_ONLY",
-        "NOT_ACQUIRED_AUTHID",
+        "mutation=NONE admission=LISTENER_CAPABILITY",
+        "dns-admission=%s",
+        "admission=LISTENER_CAPABILITY firewall=ROUTE_ISOLATION_V1",
     ):
         if required not in runtime:
-            fail(f"verification-only AuthID diagnostic missing: {required}")
-    if "AUTHID_PREP_FAILED" in runtime:
-        fail("stale AuthID mutation-era diagnostic remains")
+            fail(f"capability-based DNS admission diagnostic missing: {required}")
+    for forbidden in (
+        "AUTHID_PREP_FAILED",
+        "AUTHID_NOT_PREPROVISIONED",
+        "NOT_ACQUIRED_AUTHID",
+        "MISMATCH_DNS_WILL_DEGRADE",
+        "UNPROVEN_DNS_WILL_DEGRADE",
+        "g_suite_dns_privileged",
+        "suite_dns_privileged",
+    ):
+        if forbidden in runtime:
+            fail(f"stale AuthID admission gate remains: {forbidden}")
 
     legacy_guard_source = (
         firewall / "src" / "nanosuite" / "suite_legacy_guard.c"
