@@ -164,8 +164,9 @@ The integration is deterministic and pinned in [`COMPONENTS.lock`](COMPONENTS.lo
 - nanoDNS validated release: `41e0867ff935b9effff071a86b98d5708850db29`
 - nanoDNS integration source: `697e8f7c362954353ea2275dd1bde907c54d19c7`
 - PS5 Payload SDK: `4122b714c7e7a9449d403812b9d640bf7a55af3f`
+- BearSSL TLS source: `7bea48e5e850ab4cafbe68d3765cdaba13a86d6f`
 
-Every candidate package contains a build manifest recording these pins plus the exact nanoSUITE source SHA.
+Every candidate package contains a build manifest recording these pins plus the exact nanoSUITE source SHA. The transform also verifies that the pinned nanoFIREWALL BearSSL build script names that exact BearSSL commit before the manifest is generated.
 
 ## Firmware qualification
 
