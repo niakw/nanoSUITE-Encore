@@ -31,6 +31,7 @@ typedef struct {
     int enabled;
     int privileged;
     int lease_active;
+    int compromised;
     int last_result;
 } suite_dns_supervisor;
 
