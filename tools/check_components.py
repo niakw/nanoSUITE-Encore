@@ -8,6 +8,10 @@ from pathlib import Path
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 REQUIRED = {"firewall", "dns"}
+EXPECTED_INTEGRATION = {
+    "firewall": "f46893df0efabc1d93ce98b373a76e7d85f320cd",
+    "dns": "697e8f7c362954353ea2275dd1bde907c54d19c7",
+}
 
 def fail(msg):
     raise SystemExit(f"COMPONENTS.lock: {msg}")
@@ -33,6 +37,11 @@ def main():
             fail(f"{name}.integration_source_sha invalid")
         if not DIGEST_RE.fullmatch(c["artifact_sha256"]):
             fail(f"{name}.artifact_sha256 invalid")
+        if c["integration_source_sha"] != EXPECTED_INTEGRATION[name]:
+            fail(
+                f"{name}.integration_source_sha does not match the "
+                "integration source compiled by this repository"
+            )
         if c["license"] != "GPL-3.0":
             fail(f"{name}.license must remain GPL-3.0")
     canonical = json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
