@@ -994,6 +994,15 @@ def patch_runtime_main(firewall: Path) -> None:
 
     text = replace_once(
         text,
+        '    printf("[nanofirewall] build-commit=%s custom-policy=official-mask-and-negative-cache-v3\\n",NF_BUILD_SHA);\n',
+        '    printf("[nanofirewall] build-commit=%s custom-policy=official-mask-and-negative-cache-v3\\n",NF_BUILD_SHA);\n'
+        '    nf_log_printf("[nanosuite] build-commit=%s firewall-base=%s startup-path=COMMON\\n",\n'
+        '                  NF_SUITE_BUILD_SHA,NF_BUILD_SHA);\n',
+        "common suite build provenance log",
+    )
+
+    text = replace_once(
+        text,
         'NF_PS5_RUNTIME_DIR "/nanofirewall.log"',
         '"/data/nanosuite/nanosuite.log"',
         "suite main log",
