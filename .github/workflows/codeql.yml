@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: niakw/nanoFIREWALL-Encore
-          ref: a6da4a5b90b8733bad747afda3ab817f6415b5f0
+          ref: c3076b94a3de9a8e1c3aef2f171305d3cecbcc7e
           path: .codeql-firewall
           persist-credentials: false
 

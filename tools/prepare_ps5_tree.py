@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-FIREWALL_SHA = "a6da4a5b90b8733bad747afda3ab817f6415b5f0"
+FIREWALL_SHA = "c3076b94a3de9a8e1c3aef2f171305d3cecbcc7e"
 DNS_INTEGRATION_SHA = "697e8f7c362954353ea2275dd1bde907c54d19c7"
 PS5_SDK_SHA = "4122b714c7e7a9449d403812b9d640bf7a55af3f"
 BEARSSL_SHA = "7bea48e5e850ab4cafbe68d3765cdaba13a86d6f"
