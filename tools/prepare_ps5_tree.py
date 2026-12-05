@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-FIREWALL_SHA = "c3076b94a3de9a8e1c3aef2f171305d3cecbcc7e"
+FIREWALL_SHA = "571c3b7097ba3b9ae773f36ca414cb00c8e8acdf"
 DNS_INTEGRATION_SHA = "697e8f7c362954353ea2275dd1bde907c54d19c7"
 PS5_SDK_SHA = "4122b714c7e7a9449d403812b9d640bf7a55af3f"
 BEARSSL_SHA = "7bea48e5e850ab4cafbe68d3765cdaba13a86d6f"
@@ -255,7 +255,7 @@ def patch_runtime_main(firewall: Path) -> None:
 
     signal_marker = (
         "static void on_signal(int signal_number) {\n"
-        "    (void)signal_number;\n"
+        "    g_stop_signal = signal_number;\n"
         "    g_running = 0;\n"
         "}\n"
     )

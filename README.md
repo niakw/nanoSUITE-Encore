@@ -162,7 +162,7 @@ The global status is the public nanoSUITE health authority. The Firewall compone
 The integration is deterministic and pinned in [`COMPONENTS.lock`](COMPONENTS.lock).
 
 - nanoFIREWALL validated release: `f46893df0efabc1d93ce98b373a76e7d85f320cd`
-- nanoFIREWALL integration source: `c3076b94a3de9a8e1c3aef2f171305d3cecbcc7e` (resident shutdown: optional work cancellation; hardware wake validation pending)
+- nanoFIREWALL integration source: `571c3b7097ba3b9ae773f36ca414cb00c8e8acdf` (resident shutdown: optional work cancellation and stop-signal evidence; hardware wake validation pending)
 - nanoDNS validated release: `41e0867ff935b9effff071a86b98d5708850db29`
 - nanoDNS integration source: `697e8f7c362954353ea2275dd1bde907c54d19c7`
 - PS5 Payload SDK: `4122b714c7e7a9449d403812b9d640bf7a55af3f`

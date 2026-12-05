@@ -8,7 +8,7 @@ Validated v0.1.1 release evidence remains pinned to:
 
 nanoSUITE integration source is pinned to:
 
-`c3076b94a3de9a8e1c3aef2f171305d3cecbcc7e`
+`571c3b7097ba3b9ae773f36ca414cb00c8e8acdf`
 
 That integration delta only makes parser bounds explicit for static analysis; it does not inherit additional hardware qualification and is requalified as part of nanoSUITE.
 
