@@ -13,7 +13,7 @@ import argparse
 import subprocess
 from pathlib import Path
 
-FIREWALL_SHA = "571c3b7097ba3b9ae773f36ca414cb00c8e8acdf"
+FIREWALL_SHA = "06a1338751c50b700081a6b3ccf41b1a81105158"
 
 
 def fail(message: str) -> None:

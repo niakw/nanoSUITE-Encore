@@ -31,6 +31,7 @@ static void test_parse_and_render(void){
     assert(!strcmp(cfg.firewall_mode,"allow_internet_except"));
     assert(cfg.reconcile_ms==250);
     assert(cfg.firewall_debug==0);
+    assert(cfg.block_wan==1u);
     assert(cfg.trusted_interface_count==2);
     assert(!strcmp(cfg.lan_interfaces[0],"wlan0"));
     assert(!strcmp(cfg.lan_interfaces[1],"eth0"));
@@ -42,6 +43,7 @@ static void test_parse_and_render(void){
     assert(length==strlen(out));
     assert(strstr(out,"[firewall]\n"));
     assert(strstr(out,"mode=allow_internet_except\n"));
+    assert(strstr(out,"block_wan=true\n"));
     assert(strstr(out,"trusted_interface=wlan0\n"));
     assert(!strstr(out,"[dns]"));
     assert(!strstr(out,"[suite]"));
@@ -168,7 +170,25 @@ static void test_file_loader_rejects_aliasing(void){
     assert(rmdir(dir)==0);
 }
 
+static void test_block_wan_projection(void){
+    suite_config cfg;
+    char out[1024]; size_t length=0;
+    const char *off="[suite]\nmode=strict\n[firewall]\nmode=allow_internet_except\nblock_wan=false\n[dns]\nenabled=1\n";
+    const char *forced="[suite]\nmode=strict\n[firewall]\nmode=no_internet\nblock_wan=false\n[dns]\nenabled=1\n";
+    const char *bad="[suite]\nmode=strict\n[firewall]\nmode=allow_internet_except\nblock_wan=maybe\n[dns]\nenabled=1\n";
+    const char *dup="[suite]\nmode=strict\n[firewall]\nmode=allow_internet_except\nblock_wan=true\nblock_wan=false\n[dns]\nenabled=1\n";
+    assert(suite_config_parse(off,strlen(off),&cfg)==SUITE_CONFIG_OK && !cfg.block_wan);
+    assert(suite_config_render_firewall(&cfg,out,sizeof(out),&length)==SUITE_CONFIG_OK);
+    assert(strstr(out,"block_wan=false\n"));
+    assert(suite_config_parse(forced,strlen(forced),&cfg)==SUITE_CONFIG_OK);
+    assert(suite_config_render_firewall(&cfg,out,sizeof(out),&length)==SUITE_CONFIG_OK);
+    assert(strstr(out,"mode=no_internet\n") && strstr(out,"block_wan=false\n"));
+    assert(suite_config_parse(bad,strlen(bad),&cfg)==SUITE_CONFIG_BAD_VALUE);
+    assert(suite_config_parse(dup,strlen(dup),&cfg)==SUITE_CONFIG_DUPLICATE_KEY);
+}
+
 int main(void){
+    test_block_wan_projection();
     test_parse_and_render();
     test_strict_rejections();
     test_atomic_projection();

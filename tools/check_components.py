@@ -18,7 +18,7 @@ EXPECTED_COMPONENTS = {
         "repository": "niakw/nanoFIREWALL-Encore",
         "release_tag": "v0.1.1",
         "validated_release_sha": "f46893df0efabc1d93ce98b373a76e7d85f320cd",
-        "integration_source_sha": "571c3b7097ba3b9ae773f36ca414cb00c8e8acdf",
+        "integration_source_sha": "06a1338751c50b700081a6b3ccf41b1a81105158",
         "artifact": "nanoFirewall-Encore-v0.1.1-PS5-13.60.zip",
         "artifact_sha256": "ffd10be91bcdedba409611be05556f38ca119761252c73012114155108aa604c",
         "license": "GPL-3.0",

@@ -19,6 +19,7 @@ typedef struct {
     char firewall_mode[32];
     uint32_t reconcile_ms;
     uint8_t firewall_debug;
+    uint8_t block_wan;
     char lan_interfaces[SUITE_CONFIG_MAX_INTERFACES]
                            [SUITE_CONFIG_INTERFACE_MAX + 1u];
     size_t trusted_interface_count;

@@ -83,6 +83,7 @@ void suite_config_defaults(suite_config *config) {
     (void)snprintf(config->firewall_mode, sizeof(config->firewall_mode),
                    "%s", "allow_internet_except");
     config->reconcile_ms = 250u;
+    config->block_wan = 1u;
     config->dns_enabled = 1u;
     (void)snprintf(config->dns_profile, sizeof(config->dns_profile),
                    "%s", SUITE_DNS_CANONICAL_PROFILE);
@@ -94,7 +95,7 @@ suite_config_result suite_config_parse(
     suite_config *config) {
     enum { SEC_NONE=0, SEC_SUITE, SEC_FIREWALL, SEC_DNS } section=SEC_NONE;
     int seen_suite=0,seen_firewall=0,seen_dns=0;
-    int seen_suite_mode=0,seen_fw_mode=0,seen_reconcile=0,seen_debug=0;
+    int seen_suite_mode=0,seen_fw_mode=0,seen_reconcile=0,seen_debug=0,seen_block_wan=0;
     int seen_dns_enabled=0,seen_dns_profile=0;
     char *buffer,*cursor;
     suite_config candidate;
@@ -183,6 +184,12 @@ suite_config_result suite_config_parse(
                     free(buffer);return SUITE_CONFIG_BAD_VALUE;
                 }
                 seen_debug=1;
+            }else if(!strcmp(key,"block_wan")){
+                if(seen_block_wan){free(buffer);return SUITE_CONFIG_DUPLICATE_KEY;}
+                if(!strcmp(value,"true")||!strcmp(value,"1")) candidate.block_wan=1u;
+                else if(!strcmp(value,"false")||!strcmp(value,"0")) candidate.block_wan=0u;
+                else {free(buffer);return SUITE_CONFIG_BAD_VALUE;}
+                seen_block_wan=1;
             }else if(!strcmp(key,"trusted_interface")){
                 const char *interface_name=canonical_interface(value);
                 if(!interface_name){free(buffer);return SUITE_CONFIG_BAD_INTERFACE;}
@@ -303,6 +310,7 @@ suite_config_result suite_config_render_firewall(
     APPEND("mode=%s\n",config->firewall_mode);
     APPEND("reconcile_ms=%u\n",(unsigned)config->reconcile_ms);
     APPEND("debug=%u\n",(unsigned)config->firewall_debug);
+    APPEND("block_wan=%s\n",config->block_wan?"true":"false");
     for(size_t i=0;i<config->trusted_interface_count;++i)
         APPEND("trusted_interface=%s\n",config->lan_interfaces[i]);
 

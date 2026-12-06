@@ -48,6 +48,12 @@ The repository currently has:
 - one main log pair at `/data/nanosuite/nanosuite.log` and `nanosuite.prev.log`;
 - a single installation ZIP produced by CI.
 
+### WAN routing compatibility
+
+`[firewall] block_wan=true` is the backward-compatible default in `nanosuite.ini`. For `allow_internet_except`, `false` preserves native WAN routing instead of using the existing selective route-rewrite fallback. `no_internet` always retains its existing isolation path even when `block_wan=false`. Other modes are unchanged.
+
+WAN rewriting may interfere with legitimate online license verification. Preserving routes may improve compatibility but does not guarantee connectivity or verified protection. On unqualified packet paths the suite must report degraded firewall assurance; DNS availability is not proof of WAN isolation. **Full console restart required after any change.** No new hardware qualification is implied.
+
 nanoSUITE strict currently admits the enforcement modes `allow_internet_except`, `block_internet_except`, `no_internet` and `rules`. The standalone Firewall `observe` mode is intentionally rejected by nanoSUITE until it has the same integrated DNS/global-status lifecycle.
 
 The transformed Firewall source is also run through the parent nanoFIREWALL Python contract suite. Only the two standalone assertions that literally require backend-local SceNet Init/Term are translated to the equivalent shared-lease assertions; every other parent assertion runs unchanged.
@@ -162,7 +168,7 @@ The global status is the public nanoSUITE health authority. The Firewall compone
 The integration is deterministic and pinned in [`COMPONENTS.lock`](COMPONENTS.lock).
 
 - nanoFIREWALL validated release: `f46893df0efabc1d93ce98b373a76e7d85f320cd`
-- nanoFIREWALL integration source: `571c3b7097ba3b9ae773f36ca414cb00c8e8acdf` (resident shutdown: optional work cancellation and stop-signal evidence; hardware wake validation pending)
+- nanoFIREWALL integration source: `06a1338751c50b700081a6b3ccf41b1a81105158` (resident shutdown and optional native WAN preservation; hardware wake validation pending)
 - nanoDNS validated release: `41e0867ff935b9effff071a86b98d5708850db29`
 - nanoDNS integration source: `697e8f7c362954353ea2275dd1bde907c54d19c7`
 - PS5 Payload SDK: `4122b714c7e7a9449d403812b9d640bf7a55af3f`

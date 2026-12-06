@@ -14,6 +14,12 @@ mode=strict
 # allow_internet_except | block_internet_except | no_internet | rules
 # observe is intentionally not admitted by nanoSUITE strict mode yet.
 mode=allow_internet_except
+# true: existing selective WAN route-rewrite path; false: preserve native routing.
+# no_internet always enforces its existing isolation, even when block_wan=false.
+# Route changes may interfere with legitimate online license verification.
+# false does not guarantee service connectivity or qualified packet filtering.
+# Full console restart required after changing this startup-only option.
+block_wan=true
 reconcile_ms=250
 debug=0
 
